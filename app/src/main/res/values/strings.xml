@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">NIVI Copiloto</string>
+    <string name="app_subtitle">v17.2 · Chalco</string>
+    <string name="tab_inicio">INICIO</string>
+    <string name="tab_ofertas">OFERTAS</string>
+    <string name="tab_viajes">VIAJES</string>
+    <string name="tab_gestion">GESTIÓN</string>
+    <string name="toggle_theme_cd">Cambiar entre modo claro y oscuro</string>
+    <string name="toggle_voice_cd">Silenciar o activar avisos por voz</string>
+    <string name="toggle_mini_hud_cd">Activar o salir de Vista Mini / Burbuja</string>
+    <string name="gps_permission_needed">Permiso GPS requerido para vigilancia territorial</string>
+    <string name="bubble_evaluator_title">NIVI Burbuja</string>
+    <string name="bubble_evaluator_subtitle">Evaluador táctil rápido (Min y Km totales)</string>
+    <string name="bubble_channel_name">Burbuja Rápida NIVI</string>
+    <string name="bubble_channel_desc">Burbuja flotante y acceso rápido para evaluar solicitudes sin abrir toda la app</string>
+    <string name="quick_tile_label">Evaluar NIVI</string>
+    <string name="fg_channel_name">Motor Permanente NIVI (24/7)</string>
+    <string name="fg_channel_desc">Mantiene activos el radar de zonas, cronómetros de viaje y alertas por voz en segundo plano</string>
+    <string name="open_guide_cd">Abrir guía de uso de NIVI</string>
+    <string name="guide_title">Guía de primer uso</string>
+</resources>

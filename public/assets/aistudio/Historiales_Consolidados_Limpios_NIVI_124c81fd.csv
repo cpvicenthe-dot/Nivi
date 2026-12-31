@@ -1,0 +1,21 @@
+fecha_inicio,fecha_fin,minutos_viaje,origen,destino,tarifa_neta,metodo_pago,modalidad,estado,calificacion
+2026-10-21 06:28:00,2026-10-21 06:41:00,13,"Jardines de Chalco, 56607 Chalco","Escuela Secundaria Oficial N° 856 / La Conchita, 56600 Chalco",50.13,EFECTIVO,EXPRESS,completado,Correcto
+2026-10-21 06:45:00,2026-10-21 06:58:00,13,"La Conchita, 56600 Chalco","Portal Chalco, 56600 Chalco",38.42,TARJETA,EXPRESS,completado,Correcto
+2026-10-21 06:50:00,2026-10-21 07:02:00,12,"Portal Chalco, 56600 Chalco","Francisco Javier Mina / San Francisco, 56600 Chalco",23.07,TARJETA,EXPRESS,completado,Correcto
+2026-10-23 10:01:00,2026-10-23 10:15:00,14,"Providencia, 56616 Valle de Chalco","Jardín / María Isabel, 56617 Valle de Chalco",27.37,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-23 10:22:00,2026-10-23 10:34:00,12,"Jardín / María Isabel, 56617 Valle de Chalco","Cerro del Marqués / Xico, 56614 Valle de Chalco",22.5,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-23 10:39:00,2026-10-23 10:53:00,14,"Cerro del Marqués, 56614 Valle de Chalco","Américas / Niños Héroes, 56610 Valle de Chalco",34.96,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-25 10:30:00,2026-10-25 10:42:00,12,"La Bomba, 56600 Chalco","Jardines de Chalco, 56607 Chalco",24.34,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-25 10:46:00,2026-10-25 10:58:00,12,"Jardines de Chalco, 56607 Chalco","Chalco Centro, 56600 Chalco",22.0,TARJETA,PON_TU_PRECIO,completado,Correcto
+2026-10-25 11:02:00,2026-10-25 11:14:00,12,"Jardines de Chalco, 56607 Chalco","Chalco Centro, 56600 Chalco",23.47,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-25 12:18:00,2026-10-25 12:34:00,16,"Culturas de México, 56607 Chalco","San Martín Xico Nuevo, 56625 Chalco",49.82,EFECTIVO,PON_TU_PRECIO,completado,Incorrecto
+2026-10-25 12:44:00,2026-10-25 13:01:00,17,"Paseos de Chalco, 56600 Chalco","Covadonga, 56607 Chalco",58.81,EFECTIVO,EXPRESS,completado,Correcto
+2026-10-25 13:05:00,2026-10-25 13:18:00,13,"Portal Chalco, 56600 Chalco","Chalco Centro, 56600 Chalco",35.22,EFECTIVO,EXPRESS,completado,Correcto
+2026-10-28 08:10:00,2026-10-28 08:23:00,13,"Nueva San Antonio, 56605 Chalco","Casco de San Juan, 56600 Chalco",43.99,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-28 08:27:00,2026-10-28 08:42:00,15,"Tres Marías / Jacalones, 56604 Chalco","Zona Industrial, 56600 Chalco",54.26,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-28 08:46:00,2026-10-28 09:00:00,14,"Bosques de Chalco, 56600 Chalco","San Sebastián, 56600 Chalco",47.89,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-31 19:50:00,2026-10-31 20:03:00,13,"Unión de Guadalupe, 56606 Chalco","Agrarista, 56605 Chalco",22.6,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-10-31 20:07:00,2026-10-31 20:21:00,14,"Providencia, 56616 Valle de Chalco","Unión de Guadalupe, 56606 Chalco",61.87,EFECTIVO,EXPRESS,completado,Correcto
+2026-10-31 20:25:00,2026-10-31 20:37:00,12,"Jacalones, 56604 Chalco","Unión de Guadalupe, 56606 Chalco",34.34,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-11-10 17:37:00,2026-11-10 17:49:00,12,"Agrarista, 56605 Chalco","Chalco Centro, 56600 Chalco",33.36,TARJETA,EXPRESS,completado,Correcto
+2026-11-10 17:41:00,2026-11-10 17:58:00,17,"Fraternidad Antorchista, 56605 Chalco","Villas Chalco, 56600 Chalco",83.25,TARJETA,EXPRESS,completado,Correcto

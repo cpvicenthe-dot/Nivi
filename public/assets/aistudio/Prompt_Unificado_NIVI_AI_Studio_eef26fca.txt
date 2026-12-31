@@ -1,0 +1,83 @@
+Actúa como arquitecto de software senior. Sobre la aplicación web/PWA NIVI (Nicol y Vicente) que ya tenemos construida (4 pestañas sincronizadas: Inicio, Ofertas, Viajes y Gestión, con Modo Claro, Modo Oscuro y Vista Mini/Burbuja), integra de forma completa y unificada toda la lógica operativa, matemática, territorial, financiera, de ingestión inteligente y de voz descrita a continuación, SIN eliminar ni romper la interfaz existente ni pedir permisos invasivos:
+
+====================================================================
+1. REGLAS INVIOLABLES DEL SISTEMA NIVI (v16.5+ CONSOLIDADO)
+====================================================================
+- CERO MÓDULOS OBSOLETOS: Prohibido agregar o pedir cámara, OCR, micrófono o Tasker. Todo es 100% táctil y persistente en localStorage.
+- HONESTIDAD PREDICTIVA OBLIGATORIA: Toda sugerencia o alerta en pantalla debe llevar su etiqueta exacta:
+  * [RESPALDADA]: Basada en telemetría viva del turno, reglas empíricas comprobadas o memoria calibrada con >= 3 muestras reales.
+  * [PREDICTIVA]: Basada en patrones históricos recurrentes de la celda territorial y bloque horario.
+  * [INFO INSUFICIENTE]: Zona externa no calibrada; exige protección Foránea y guarda el resultado real.
+- AUTORIDAD DEL CONDUCTOR: NIVI analiza y recomienda; el conductor decide.
+
+====================================================================
+2. FÓRMULAS MATEMÁTICAS Y PARÁMETROS OPERATIVOS EXACTOS
+====================================================================
+- ESFUERZO TOTAL (sin filtros artificiales):
+  T_total = T_recogida + T_viaje
+  D_total = D_recogida + D_viaje
+- ESCALONES DE RENTABILIDAD:
+  * Mínima (Supervivencia): $100.00 MXN/h ($1.67 MXN/min | Piso absoluto: $22.00 MXN).
+  * Media (Estándar): $200.00 MXN/h ($3.33 MXN/min | Referencia: $10.00 MXN/km).
+  * Maximizada (Pico): $300.00 MXN/h ($5.00 MXN/min).
+- COTIZACIÓN EN "PON TU PRECIO":
+  * Pago en Efectivo: Contraoferta = Tarifa_Objetivo * 1.00
+  * Pago con Tarjeta: Contraoferta = Math.ceil(Tarifa_Objetivo * 1.25) (+25% fijo redondeado al peso superior).
+- EVALUACIÓN DE MODALIDADES CERRADAS (Express, Entrega, Más rápido):
+  * Depuración fiscal en Tarjeta: Ingreso_Neto = Tarifa_DiDi * 0.899 (-10.1% retención: 2.1% ISR + 8.0% IVA).
+  * Ritmo Efectivo ($/h) = (Ingreso_Neto / T_total) * 60.
+- COLA ENCADENADA / DESPACHO ANTICIPADO (-7 a -4 min antes de terminar viaje actual):
+  * T_pendiente = T_solicitud - T_restante_actual.
+- REGLAS DE INACTIVIDAD, ARRANQUE Y PROTECCIÓN DE SESIÓN:
+  * Inicio en Avenida Principal y Primeras 3 Solicitudes: Conexión directa sobre eje principal (sin rodar a hexágonos rojos) y prioridad en completar limpiamente las primeras 3 solicitudes.
+  * Espera estratégica en Núcleo: 4 a 6 min con motor apagado (cero vueltas exploratorias); pasado ese rango sugiere avance corto de 300-500 m al vértice más cercano del Triángulo 1.
+  * Tolerancia en Zona Fría / Borde Periférico: 8 min sin solicitudes; al cumplirse dispara alerta [RESPALDADA] de retorno dirigido al núcleo de Chalco.
+  * Auto-pausa por inactividad: A los 10 min sin movimiento ni actividad únicamente si el estado es CONECTADO y no hay viaje activo.
+  * Auditoría de Tasas: Meta Aceptación >= 50% y Finalización >= 80%.
+
+====================================================================
+3. TRIANGULACIÓN TERRITORIAL CALIBRADA Y MATRIZ HORARIA (ZONA ORIENTE)
+====================================================================
+- Triángulo 1 — Núcleo Central (Máxima rotación, ciclos 8-15 min): Casco de San Juan / Chalco Centro (56600) <-> Emiliano Zapata (56608) <-> La Conchita / Portal Chalco (56600).
+- Triángulo 2 — Extensión Sur-Oriente (Rebote rápido): Jardines de Chalco / Culturas de México (56607) <-> Nueva San Antonio / San Isidro (56605) <-> San Miguel Jacalones (56604) / Unión de Guadalupe (56606).
+- Eje Troncal Alimentador: La Bomba / Zona Industrial (56600/56500) <-> Villas Chalco / San Sebastián (56600) <-> Walmart / Krispy Kreme (Carr. México-Cuautla).
+- Puntos Ancla de Rebote: Soriana Mercado Chalco, Plaza Chalco, HGZ No. 71 IMSS, UMF 180 y 195 IMSS, Secundarias 110, 856 y 104, Primaria Ignacio Manuel Altamirano e IACH.
+- Candado de Salida (5 Bordes Periféricos): Santa Bárbara (56530), Hacienda Las Palmas I y II (56535), Geovillas Jesús María (56586), La Venta, Pueblo Nuevo (56644), San Marcos Huixtoco (56643), San Martín Cuautlalpan (56644) y extremos de San Martín Xico Nuevo (56625). En horario valle exige compensación de retorno (+35% sobre tarifa objetivo) o rechaza sin responsabilidad.
+- Corredor Valle de Chalco / Tláhuac: Providencia (56616), Xico / San Miguel Xico / María Isabel (56613/56615/56617), Darío Martínez (56619), Niños Héroes (56610), Alfredo Baranda, Valle de los Volcanes, Paseos de Chalco, Los Héroes Chalco y Tláhuac (56618).
+- Corredor Sur / Pueblos y Autopista: San Gregorio Cuautzingo (56640), San Lucas Amalinalco / Paraje Altamirano (56641/56609), San Lorenzo Chimalpa (56625), San Pablo Atlazalpan (56620), San Mateo Huitzilzingo (56625/56624), Santa Catarina Ayotzingo (56623) y Caseta Chalco Autopista México-Puebla.
+- MATRIZ HORARIA (con aviso preventivo automático 10 min antes de cada cambio):
+  * 05:00 – 06:45 (Madrugada Inversa): Salidas desde bordes periféricos hacia Núcleo / Zona Industrial Chalco.
+  * 06:45 – 10:15 (Pico Matutino): Alta rotación intra-núcleo y puntos ancla educativos/clínicos.
+  * 10:15 – 12:00 (Valle Matutino): Demanda moderada; activación de candado contra salidas vacías a periferia.
+  * 12:00 – 14:30 (Pico Vespertino / Entrada): Máxima densidad de viajes encadenados (-7 a -4 min) y caza de bonos.
+  * 14:30 – 17:30 (Ventana Valle / Transición): Enfriamiento de tarifa base; exigir protección de retorno hacia Ixtapaluca, Valle de Chalco o pueblos.
+  * 17:30 – 22:30 (Pico Nocturno / Caza de Bonos): Alta frecuencia en Express y Pon tu Precio; escalón $300/h en dinámica.
+
+====================================================================
+4. IMPLEMENTACIÓN TÉCNICA EN LAS 4 PESTAÑAS DE LA APP
+====================================================================
+A. PESTAÑA "GESTIÓN" (Ingestión Universal .CSV / .JSON / Texto Pegado de DiDi + Aprendizaje Automático):
+   - Agrega un módulo visual con:
+     1) Botón táctil "Importar .CSV / .JSON" (acepta .csv y .json).
+     2) Área de texto rápida "Pegar Historial Crudo de DiDi" + botón "Procesar Texto" (para que el conductor pueda pegar directamente texto copiado de sus PDFs/Word de DiDi donde aparecen bloques con "Viaje completado", fechas/horas, montos "$XX.XX", modalidades "Express / Pon Tu Precio", método "Ganancias efectivo / Ganancias en linea" y colonias/CPs 56xxx; el parser debe limpiar errores comunes de OCR como "Chaken/Chako" -> Chalco, "Pan Tu Precio" -> Pon Tu Precio, detectar CPs 56xxx y extraer viajes automáticamente).
+     3) Botón "Respaldar Memoria (.JSON)" y filtro por bloque horario con tabla ordenada de zonas calibradas.
+   - Lógica de Recalibración (localStorage "NIVI_MEMORIA_CALIBRADA"):
+     * Ordena viajes completados cronológicamente y calcula el tiempo muerto real: Tiempo_Muerto = Hora_Inicio_Siguiente - Hora_Fin_Actual (ignorando huecos > 45 min). Si el historial importado no trae hora_fin explícita, estima fin = inicio + 12 min por defecto.
+     * Suma +4.0 min de penalización si el conductor marcó el destino como "Incorrecto".
+     * Clasifica cada celda (Zona + Bloque Horario):
+       - <= 5.0 min: REBOTE_RAPIDO (Verde)
+       - 5.1 a 8.0 min: ESPERA_MODERADA (Ámbar)
+       - > 8.0 min: ZONA_FRIA_CRITICA (Rojo)
+     * Con >= 3 muestras reales sube automáticamente de [PREDICTIVA] a [RESPALDADA].
+   - Mantén la Contabilidad Dual separando Efectivo recibido en mano (comisión incluida) vs. Ganancia en línea/tarjeta (x 0.899) + Recompensas al 100% + Ingresos externos + Compromisos ordenados por fecha de vencimiento (Semanal, Mensual, Único).
+
+B. PESTAÑA "OFERTAS" (Evaluador Relámpago <= 4 segundos + Radar de Destino + Voz 1.15x):
+   - Al capturar los 4 datos en el teclado gigante (T_recogida, T_viaje, D_recogida, D_viaje), consulta automáticamente NIVI_MEMORIA_CALIBRADA para el destino y hora actual.
+   - Muestra un Radar de Destino con semáforo (Verde/Ámbar/Rojo), etiqueta de certeza ([RESPALDADA]/[PREDICTIVA]/[INFO INSUFICIENTE]), ritmo neto proyectado ($/h), tiempo muerto estimado del destino y botón permanente "SIN RESPONSABILIDAD".
+   - Dispara síntesis de voz (window.speechSynthesis, lang "es-MX", rate 1.15) con órdenes directas de 3 a 5 palabras (ej. "Acepta, cumple meta", "Sube a cuarenta y ocho", "Rechaza, destino sin retorno").
+
+C. PESTAÑA "VIAJES" (Cronómetro Único Persistente con Date.now()):
+   - Gestiona las etapas sin sobrescribir estimaciones originales: Solicitud aceptada -> Rumbo a recoger (cuenta regresiva; negativo si se excede) -> Llegué (guarda hora y GPS) -> Espera pasajero (alertas visuales/sonoras a los 3 min y 5 min) -> Iniciar viaje -> Finalizar viaje (consolida tiempos reales y solicita calificación Correcto/Incorrecto del destino para retroalimentar NIVI_MEMORIA_CALIBRADA).
+
+D. PESTAÑA "INICIO" (Motor de Vigilancia Permanente cada 30 s):
+   - Ejecuta vigilancia continua cada 30 s (incluso en Pausa o Sin iniciar) con alertas -10 min antes de cambio de bloque, seguimiento de bonos por fases en vivo y reinicio diario automático a las 00:00 hrs.

@@ -1,0 +1,4 @@
+fecha_inicio,fecha_fin,minutos_viaje,origen,destino,tarifa_neta,metodo_pago,modalidad,estado,calificacion
+2026-12-30 07:15:00,2026-12-30 07:27:00,12,"Casco de San Juan, 56600 Chalco","Emiliano Zapata, 56608 Chalco",43.99,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-12-30 07:31:00,2026-12-30 07:45:00,14,"Emiliano Zapata, 56608 Chalco","La Conchita, 56600 Chalco",54.26,EFECTIVO,PON_TU_PRECIO,completado,Correcto
+2026-12-30 14:40:00,2026-12-30 14:56:00,16,"La Bomba, 56600 Chalco","Hacienda Las Palmas I y II, 56535 Ixtapaluca",46.84,TARJETA,EXPRESS,completado,Incorrecto

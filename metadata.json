@@ -1,0 +1,6 @@
+{
+  "name": "NIVI Copiloto",
+  "description": "Copiloto operativo para conductores con evaluador rápido por minutos y kilómetros totales, ajuste exacto para tarjeta (÷ 0.899), cronómetro regresivo y ventana encadenada, guía territorial continua y calibración histórica por zona y horario.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
