@@ -76,7 +76,7 @@ class BubbleActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
-      val vm: NiviViewModel = viewModel()
+      val vm: NiviViewModel = viewModel(factory = NiviViewModel.factory(application))
       val state by vm.uiState.collectAsStateWithLifecycle()
 
       val view = LocalView.current
@@ -114,24 +114,19 @@ class BubbleActivity : ComponentActivity() {
               state = state,
               onSelectModality = vm::setOfferModality,
               onSelectPayment = vm::setOfferPaymentMethod,
-              onToggleNoResponsibility = vm::toggleNoResponsibility,
+              onSelectDestinationTarget = vm::setOfferDestinationTarget,
               onSelectField = vm::selectOfferField,
               onDigit = vm::onKeypadDigit,
               onBackspace = vm::onKeypadBackspace,
-              onAdvance = vm::onKeypadAdvance,
+              onEvaluateAction = vm::onKeypadAdvance,
+              onStartTripFromEval = vm::startTripFromQuickEvaluation,
               onClearDraft = vm::clearOfferDraft,
-              onAcceptOffer = { vm.acceptEvaluatedOffer(navigateToTripsTab = false) },
               onRejectOffer = vm::rejectEvaluatedOffer,
               onEditOffer = vm::editOfferData,
-              onReevaluateOffer = vm::reevaluateOffer,
               modifier = modifier,
-              onPreset = vm::applyQuickPresetAndAdvance,
               onAdjustAcceptedFare = vm::adjustAcceptedFareDelta,
               onSetAcceptedFare = vm::setAcceptedFareOverride,
-              onToggleLongPickup = vm::toggleLongPickupOver8Min,
               onSelectRadarZone = vm::selectRadarZone,
-              onSelectProfitTier = vm::setProfitTier,
-              onQuickRejectNoResponsibility = vm::rejectOfferNoResponsibilityImmediate,
             )
           },
         )

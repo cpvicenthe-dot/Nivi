@@ -934,7 +934,7 @@ private fun ExpandedDockedOverlayEvaluator(
             modifier = Modifier.weight(1f),
           )
           OverlayCompactChip(
-            label = if (draft.paymentMethod == PaymentMethod.TARJETA) "💳 TARJ+11%" else "💰 EFECT.",
+            label = if (draft.paymentMethod == PaymentMethod.TARJETA) "💳 TARJ+25%" else "💰 EFECT.",
             selected = true,
             accent = if (draft.paymentMethod == PaymentMethod.TARJETA) niviColors.amberAccent else niviColors.greenAccent,
             onClick = onTogglePayment,
@@ -1250,32 +1250,32 @@ private fun ExpandedDockedOverlayEvaluator(
           modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
           verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-          // 1. Fila compacta de 2 números totales + Tarifa + >8m (sin cubrir tarjeta DiDi)
+          // 1. Fila compacta de $ Tarifa + Min Totales + Km (opc) + >8m
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             OverlayFieldChip(
-              label = "1.MIN TOT",
-              value = draft.totalMinText,
+              label = if (draft.modality.requiresFareInput) "1.$ TARIFA" else "1.$ opc",
+              value = draft.offeredFareText,
               active = draft.activeFieldIndex == 0,
               onClick = { onSelectField(0) },
               modifier = Modifier.weight(1.1f),
             )
             OverlayFieldChip(
-              label = "2.KM TOT",
-              value = draft.totalKmText,
+              label = "2.MIN TOT",
+              value = draft.totalMinText,
               active = draft.activeFieldIndex == 1,
               onClick = { onSelectField(1) },
               modifier = Modifier.weight(1.1f),
             )
             OverlayFieldChip(
-              label = if (draft.modality.requiresFareInput) "3.$" else "3.$ opc",
-              value = draft.offeredFareText,
+              label = "3.KM opc",
+              value = draft.totalKmText,
               active = draft.activeFieldIndex == 2,
               onClick = { onSelectField(2) },
-              modifier = Modifier.weight(1f),
+              modifier = Modifier.weight(0.95f),
             )
             OverlayCompactChip(
               label = if (draft.isLongPickupOver8Min) ">8m ✓" else ">8m",
@@ -1290,9 +1290,9 @@ private fun ExpandedDockedOverlayEvaluator(
 
           if (showPresetsInsteadOfPad) {
             val (suffix, presets) = when (draft.activeFieldIndex) {
-              0 -> "m" to listOf("10", "15", "20", "25")
-              1 -> "km" to listOf("2.5", "4", "6", "8")
-              else -> "$" to listOf("45", "60", "85", "120")
+              0 -> "$" to listOf("45", "60", "85", "120")
+              1 -> "m" to listOf("10", "15", "20", "25")
+              else -> "km" to listOf("2.5", "4", "6", "8")
             }
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -1368,8 +1368,7 @@ private fun ExpandedDockedOverlayEvaluator(
               listOf("6", "7", "8", "9", "0", ".").forEach { d ->
                 OverlayKey(label = d, onClick = { onDigit(d) }, modifier = Modifier.weight(1f))
               }
-              val isEval = (draft.activeFieldIndex == 1 && !draft.modality.requiresFareInput && draft.offeredFareText.isBlank()) ||
-                draft.activeFieldIndex == 2
+              val isEval = (draft.activeFieldIndex == 0 && draft.minTotal > 0.0) || draft.activeFieldIndex >= 1
               Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = if (isEval) niviColors.greenAccent else niviColors.cyanAccent,

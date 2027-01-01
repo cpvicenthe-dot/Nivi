@@ -26,6 +26,12 @@ enum class PaymentMethod(val label: String) {
   TARJETA("TARJETA"),
 }
 
+enum class QuickDestinationTarget(val label: String) {
+  NUCLEO("Núcleo"),
+  PERIFERIA("Periferia"),
+  CDMX("CDMX"),
+}
+
 enum class TariffContext(val label: String) {
   BASE("BASE"),
   DINAMICA("DINÁMICA"),
@@ -136,8 +142,9 @@ data class SurveillanceAlert(
 )
 
 data class OfferDraft(
-  val modality: Modality = Modality.PON_TU_PRECIO,
+  val modality: Modality = Modality.EXPRESS,
   val paymentMethod: PaymentMethod = PaymentMethod.EFECTIVO,
+  val destinationTarget: QuickDestinationTarget = QuickDestinationTarget.NUCLEO,
   val context: TariffContext = TariffContext.BASE,
   val isNoResponsibility: Boolean = false,
   val isLongPickupOver8Min: Boolean = false,
@@ -148,7 +155,7 @@ data class OfferDraft(
   val pickupKmText: String = "",
   val tripKmText: String = "",
   val offeredFareText: String = "",
-  val activeFieldIndex: Int = 0, // 0=MinTotales, 1=KmTotales, 2=Tarifa$
+  val activeFieldIndex: Int = 0, // 0=$ Tarifa, 1=MinTotales, 2=KmTotales(opc)
   val isManualContextOverride: Boolean = false,
   val profitTierOverride: ProfitTier? = null,
 ) {
@@ -172,6 +179,18 @@ data class OfferDraft(
       pickupKm + tripKm
     }
 
+  val effectiveKmForQuickEval: Double
+    get() = if (kmTotal > 0.0) {
+      kmTotal
+    } else {
+      val mins = minTotal.coerceAtLeast(1.0)
+      when (destinationTarget) {
+        QuickDestinationTarget.NUCLEO -> (mins * 0.30).coerceAtLeast(1.2)
+        QuickDestinationTarget.PERIFERIA -> (mins * 0.45).coerceAtLeast(3.5)
+        QuickDestinationTarget.CDMX -> (mins * 0.72).coerceAtLeast(12.0)
+      }
+    }
+
   val effectivePickupMinForTrip: Double
     get() = when {
       pickupMinText.isNotBlank() -> pickupMin
@@ -190,14 +209,14 @@ data class OfferDraft(
     get() = if (pickupKmText.isNotBlank()) {
       pickupKm
     } else {
-      (kmTotal * 0.22).coerceAtMost(kmTotal * 0.45)
+      (effectiveKmForQuickEval * 0.22).coerceAtMost(effectiveKmForQuickEval * 0.45)
     }
 
   val effectiveTripKmForTrip: Double
     get() = if (tripKmText.isNotBlank()) {
       tripKm
     } else {
-      (kmTotal - effectivePickupKmForTrip).coerceAtLeast(0.1)
+      (effectiveKmForQuickEval - effectivePickupKmForTrip).coerceAtLeast(0.1)
     }
 
   val isLongPickup: Boolean
@@ -307,12 +326,33 @@ data class PhasedBonusConfig(
   val phase2RewardMxn: Double = 240.0,
   val phase3Trips: Int = 18,
   val phase3RewardMxn: Double = 380.0,
+  val isIncrementalStages: Boolean = false,
 ) {
   fun enabledPhases(): List<PhasedBonusPhase> {
     val list = mutableListOf<PhasedBonusPhase>()
-    if (phase1Trips > 0) list.add(PhasedBonusPhase(1, phase1Trips, phase1RewardMxn))
-    if (phase2Trips > phase1Trips) list.add(PhasedBonusPhase(2, phase2Trips, phase2RewardMxn))
-    if (phase3Trips > maxOf(phase1Trips, phase2Trips)) list.add(PhasedBonusPhase(3, phase3Trips, phase3RewardMxn))
+    if (isIncrementalStages) {
+      var accTrips = 0
+      var accReward = 0.0
+      if (phase1Trips > 0) {
+        accTrips += phase1Trips
+        accReward += phase1RewardMxn.coerceAtLeast(0.0)
+        list.add(PhasedBonusPhase(1, accTrips, accReward))
+      }
+      if (phase2Trips > 0) {
+        accTrips += phase2Trips
+        accReward += phase2RewardMxn.coerceAtLeast(0.0)
+        list.add(PhasedBonusPhase(list.size + 1, accTrips, accReward))
+      }
+      if (phase3Trips > 0) {
+        accTrips += phase3Trips
+        accReward += phase3RewardMxn.coerceAtLeast(0.0)
+        list.add(PhasedBonusPhase(list.size + 1, accTrips, accReward))
+      }
+    } else {
+      if (phase1Trips > 0) list.add(PhasedBonusPhase(1, phase1Trips, phase1RewardMxn))
+      if (phase2Trips > phase1Trips) list.add(PhasedBonusPhase(2, phase2Trips, phase2RewardMxn))
+      if (phase3Trips > maxOf(phase1Trips, phase2Trips)) list.add(PhasedBonusPhase(3, phase3Trips, phase3RewardMxn))
+    }
     return if (list.isEmpty()) listOf(PhasedBonusPhase(1, 6, 120.0)) else list
   }
 
@@ -362,6 +402,27 @@ data class PhasedBonusConfig(
     val tripsLeftForPhase = (currentPhase.targetTrips - completedTrips).coerceAtLeast(0)
     val requiredTripsPerHour = if (tripsLeftForPhase > 0) tripsLeftForPhase / remainingHoursForPace else 0.0
 
+    // Motor de Bonos por Fases:
+    // Bono promedio por viaje restante = Monto Total Restante / Viajes Faltantes
+    // Ritmo obligatorio = Viajes Faltantes / Horas Restantes
+    val remainingTotalTrips = (maxPhase.targetTrips - completedTrips).coerceAtLeast(0)
+    val remainingTotalBonusMxn = (maxPhase.rewardMxn - earnedReward).coerceAtLeast(0.0)
+    val avgBonusPerRemainingTripMxn = if (remainingTotalTrips > 0) {
+      remainingTotalBonusMxn / remainingTotalTrips.toDouble()
+    } else {
+      0.0
+    }
+    val mandatoryPaceTripsPerHour = if (remainingTotalTrips > 0) {
+      remainingTotalTrips.toDouble() / remainingHoursForPace
+    } else {
+      0.0
+    }
+    val maxMinutesPerTripBudget = if (mandatoryPaceTripsPerHour > 0.0) {
+      (60.0 / mandatoryPaceTripsPerHour).coerceIn(10.0, 45.0)
+    } else {
+      45.0
+    }
+
     val windowLabel = when {
       allCompleted -> "BONO COMPLETADO"
       inWindow -> "VENTANA ACTIVA"
@@ -382,6 +443,11 @@ data class PhasedBonusConfig(
       remainingMs = remainingMs,
       requiredTripsPerHour = requiredTripsPerHour,
       windowLabel = windowLabel,
+      remainingTotalTrips = remainingTotalTrips,
+      remainingTotalBonusMxn = remainingTotalBonusMxn,
+      avgBonusPerRemainingTripMxn = avgBonusPerRemainingTripMxn,
+      mandatoryPaceTripsPerHour = mandatoryPaceTripsPerHour,
+      maxMinutesPerTripBudget = maxMinutesPerTripBudget,
     )
   }
 }
@@ -399,6 +465,11 @@ data class PhasedBonusStatus(
   val remainingMs: Long,
   val requiredTripsPerHour: Double,
   val windowLabel: String,
+  val remainingTotalTrips: Int = 0,
+  val remainingTotalBonusMxn: Double = 0.0,
+  val avgBonusPerRemainingTripMxn: Double = 0.0,
+  val mandatoryPaceTripsPerHour: Double = 0.0,
+  val maxMinutesPerTripBudget: Double = 45.0,
 )
 
 data class ShiftRuntimeState(
@@ -418,6 +489,9 @@ data class ShiftRuntimeState(
   val idleNotifiedStep: Int = 0, // 0=none, 1=4min/6min, 2=8min, 3=10min autopause
   val autoPauseCount: Int = 0,
   val bonusConfig: PhasedBonusConfig = PhasedBonusConfig(),
+  val isPeripheryReturnLockActive: Boolean = false,
+  val cleanStreakCount: Int = 0,
+  val streakResetCount: Int = 0,
 ) {
   val bonusActive: Boolean get() = bonusConfig.active
   val bonusTargetTrips: Int get() = bonusConfig.enabledPhases().last().targetTrips
@@ -465,5 +539,6 @@ object NiviConstants {
 
   const val CARD_OWN_RETENTION_RATE = 0.101 // 2.1% ISR + 8% IVA = 10.1%
   const val CARD_NET_FACTOR = 0.899 // 1 - 0.101
-  const val CARD_COUNTER_DIVISOR = 0.899 // Equivalencia fiscal exacta (+11.24%)
+  const val CARD_COUNTER_DIVISOR = 0.899 // Referencia de retención neta
+  const val CARD_COUNTER_MULTIPLIER = 1.25 // +25% en Pon tu Precio con Tarjeta
 }

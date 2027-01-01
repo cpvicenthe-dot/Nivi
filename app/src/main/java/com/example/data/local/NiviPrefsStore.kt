@@ -154,6 +154,8 @@ class NiviPrefsStore(context: Context) {
       idleStartMs = prefs.getLong(KEY_IDLE_START_MS, 0L),
       idleNotifiedStep = prefs.getInt(KEY_IDLE_STEP, 0),
       autoPauseCount = prefs.getInt(KEY_AUTO_PAUSE_COUNT, 0),
+      isPeripheryReturnLockActive = prefs.getBoolean(KEY_PERIPHERY_RETURN_LOCK, false),
+      cleanStreakCount = prefs.getInt(KEY_CLEAN_STREAK_COUNT, 0),
       bonusConfig = PhasedBonusConfig(
         active = prefs.getBoolean(KEY_BONUS_ACTIVE, true),
         startMinuteOfDay = prefs.getInt(KEY_BONUS_START_MIN, 17 * 60 + 30),
@@ -164,6 +166,7 @@ class NiviPrefsStore(context: Context) {
         phase2RewardMxn = prefs.getFloat(KEY_BONUS_P2_REWARD, 240f).toDouble(),
         phase3Trips = prefs.getInt(KEY_BONUS_P3_TRIPS, 18),
         phase3RewardMxn = prefs.getFloat(KEY_BONUS_P3_REWARD, 380f).toDouble(),
+        isIncrementalStages = prefs.getBoolean(KEY_BONUS_INCREMENTAL_STAGES, false),
       ),
     )
   }
@@ -194,6 +197,8 @@ class NiviPrefsStore(context: Context) {
       putLong(KEY_IDLE_START_MS, state.idleStartMs)
       putInt(KEY_IDLE_STEP, state.idleNotifiedStep)
       putInt(KEY_AUTO_PAUSE_COUNT, state.autoPauseCount)
+      putBoolean(KEY_PERIPHERY_RETURN_LOCK, state.isPeripheryReturnLockActive)
+      putInt(KEY_CLEAN_STREAK_COUNT, state.cleanStreakCount)
       putBoolean(KEY_BONUS_ACTIVE, state.bonusConfig.active)
       putInt(KEY_BONUS_START_MIN, state.bonusConfig.startMinuteOfDay)
       putInt(KEY_BONUS_END_MIN, state.bonusConfig.endMinuteOfDay)
@@ -203,6 +208,7 @@ class NiviPrefsStore(context: Context) {
       putFloat(KEY_BONUS_P2_REWARD, state.bonusConfig.phase2RewardMxn.toFloat())
       putInt(KEY_BONUS_P3_TRIPS, state.bonusConfig.phase3Trips)
       putFloat(KEY_BONUS_P3_REWARD, state.bonusConfig.phase3RewardMxn.toFloat())
+      putBoolean(KEY_BONUS_INCREMENTAL_STAGES, state.bonusConfig.isIncrementalStages)
     }.apply()
   }
 
@@ -369,6 +375,9 @@ class NiviPrefsStore(context: Context) {
     private const val KEY_BONUS_P2_REWARD = "bonus_p2_reward"
     private const val KEY_BONUS_P3_TRIPS = "bonus_p3_trips"
     private const val KEY_BONUS_P3_REWARD = "bonus_p3_reward"
+    private const val KEY_BONUS_INCREMENTAL_STAGES = "bonus_incremental_stages"
+    private const val KEY_PERIPHERY_RETURN_LOCK = "periphery_return_lock"
+    private const val KEY_CLEAN_STREAK_COUNT = "clean_streak_count"
 
     private const val KEY_ACTIVE_TRIP_ID = "active_trip_id"
     private const val KEY_ACTIVE_MODALITY = "active_modality"

@@ -66,9 +66,20 @@ class NiviVoiceSpeaker(context: Context) : TextToSpeech.OnInitListener {
 
   companion object {
     private val BRACKET_TAG_REGEX = Regex("""\[[^\]]*\]""")
-    private val PER_MIN_REGEX = Regex("""\$\s*([0-9]+(?:[.,][0-9]+)?)\s*/\s*min""")
-    private val PER_HOUR_REGEX = Regex("""\$\s*([0-9]+(?:[.,][0-9]+)?)\s*/\s*h""")
+    private val PER_MIN_VALUE_REGEX = Regex("""\$\s*([0-9]+(?:[.,][0-9]+)?)\s*/\s*min\b""", RegexOption.IGNORE_CASE)
+    private val PER_HOUR_VALUE_REGEX = Regex("""\$?\s*([0-9]+(?:[.,][0-9]+)?)\s*(?:MXN\s*)?/\s*h\b""", RegexOption.IGNORE_CASE)
+    private val PER_KM_VALUE_REGEX = Regex("""\$\s*([0-9]+(?:[.,][0-9]+)?)\s*/\s*km\b""", RegexOption.IGNORE_CASE)
+    private val TRIPS_PER_HOUR_VALUE_REGEX = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*v\s*/\s*h\b""", RegexOption.IGNORE_CASE)
+    private val UNIT_PER_MIN_REGEX = Regex("""\$\s*/\s*min\b""", RegexOption.IGNORE_CASE)
+    private val UNIT_PER_HOUR_REGEX = Regex("""\$\s*/\s*h\b""", RegexOption.IGNORE_CASE)
+    private val UNIT_PER_KM_REGEX = Regex("""\$\s*/\s*km\b""", RegexOption.IGNORE_CASE)
+    private val TRIPS_UNIT_REGEX = Regex("""\bv\s*/\s*h\b""", RegexOption.IGNORE_CASE)
+    private val KM_PER_HOUR_REGEX = Regex("""\bkm\s*/\s*h\b""", RegexOption.IGNORE_CASE)
     private val CURRENCY_REGEX = Regex("""\$\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)""")
+    private val TRIPLE_RATIO_REGEX = Regex("""(\d+)\s*/\s*(\d+)\s*/\s*(\d+)""")
+    private val PAIR_RATIO_REGEX = Regex("""(\d+)\s*/\s*(\d+)""")
+    private val RANGE_DASH_REGEX = Regex("""(\d+(?::\d+)?)\s*[–—-]\s*(\$?\d+(?::\d+)?)""")
+    private val WORD_SLASH_REGEX = Regex("""\s*/\s*""")
     private val EMOJI_OR_SYMBOL_REGEX = Regex("""[\p{So}\p{Cs}·•|]+""")
     private val MULTI_SPACE_REGEX = Regex("""\s+""")
 
@@ -77,12 +88,37 @@ class NiviVoiceSpeaker(context: Context) : TextToSpeech.OnInitListener {
       var text = raw
         .replace(BRACKET_TAG_REGEX, " ")
         .replace(EMOJI_OR_SYMBOL_REGEX, " ")
-        .replace(PER_MIN_REGEX, "$1 pesos por minuto")
-        .replace(PER_HOUR_REGEX, "$1 pesos por hora")
+        .replace(PER_MIN_VALUE_REGEX, "$1 pesos por minuto")
+        .replace(PER_HOUR_VALUE_REGEX) { match ->
+          val full = match.value
+          if (full.contains("$") || full.contains("MXN", ignoreCase = true)) {
+            "${match.groupValues[1]} pesos por hora"
+          } else {
+            full
+          }
+        }
+        .replace(PER_KM_VALUE_REGEX, "$1 pesos por kilómetro")
+        .replace(TRIPS_PER_HOUR_VALUE_REGEX, "$1 viajes por hora")
+        .replace(UNIT_PER_MIN_REGEX, "pesos por minuto")
+        .replace(UNIT_PER_HOUR_REGEX, "pesos por hora")
+        .replace(UNIT_PER_KM_REGEX, "pesos por kilómetro")
+        .replace(TRIPS_UNIT_REGEX, "viajes por hora")
+        .replace(KM_PER_HOUR_REGEX, "kilómetros por hora")
         .replace(CURRENCY_REGEX) { match -> "${match.groupValues[1].replace(",", "")} pesos" }
+        .replace(TRIPLE_RATIO_REGEX, "$1, $2 y $3")
+        .replace(PAIR_RATIO_REGEX, "$1 de $2")
+        .replace(RANGE_DASH_REGEX, "$1 a $2")
+        .replace(WORD_SLASH_REGEX, ", ")
+        .replace("/", " ")
+        .replace("\\", " ")
+        .replace("–", " ")
+        .replace("—", " ")
         .replace(">=", "al menos ")
+        .replace("≥", "al menos ")
         .replace("<=", "máximo ")
+        .replace("≤", "máximo ")
         .replace("->", " hacia ")
+        .replace("→", " hacia ")
         .replace(MULTI_SPACE_REGEX, " ")
         .trim()
 
@@ -97,7 +133,7 @@ class NiviVoiceSpeaker(context: Context) : TextToSpeech.OnInitListener {
       } else {
         text
       }
-      return text.trim()
+      return text.replace("/", " ").replace(MULTI_SPACE_REGEX, " ").trim()
     }
   }
 }

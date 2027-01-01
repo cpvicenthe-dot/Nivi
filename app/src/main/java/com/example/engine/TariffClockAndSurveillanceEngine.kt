@@ -30,83 +30,63 @@ object TariffClockAndSurveillanceEngine {
 
   val timeBlocks: List<TimeBlock> = listOf(
     TimeBlock(
-      id = "nocturno_profundo",
-      name = "Nocturno Profundo",
-      startMinuteOfDay = 0, // 00:00
-      endMinuteOfDay = 299, // 04:59
-      suggestedContext = TariffContext.FORANEA,
-      demandLevel = "Baja · Bordes aislados",
-      description = "00:00–05:00 hrs: exige protección Foránea si sales del núcleo de Chalco.",
-      isHighTariffWindow = false,
-    ),
-    TimeBlock(
       id = "madrugada_inversa",
-      name = "Madrugada Inversa",
-      startMinuteOfDay = 300, // 05:00
-      endMinuteOfDay = 404, // 06:44
+      name = "Madrugada / Inversión Geográfica",
+      startMinuteOfDay = 240, // 04:00
+      endMinuteOfDay = 359, // 05:59
       suggestedContext = TariffContext.DINAMICA,
-      demandLevel = "Alta Rentabilidad · Salidas desde bordes",
-      description = "05:00–06:45 hrs: salidas rentables desde San Martín Xico Nuevo, Cuautlalpan y Paseos hacia Núcleo / Zona Industrial.",
+      demandLevel = "Inversión Geográfica · Salidas ≥ $200/h",
+      description = "04:00–05:59 hrs: San Pablo Atlazalpan, Chimalpa, Héroes Chalco, San Buenaventura (evitar Emiliano Zapata). Exigir ≥ $200/h, ≥ $10/km y viajes >20 min a autopista/CDMX.",
       isHighTariffWindow = true,
     ),
     TimeBlock(
       id = "pico_matutino",
-      name = "Pico Matutino / Escuelas y Clínicas",
-      startMinuteOfDay = 405, // 06:45
-      endMinuteOfDay = 614, // 10:14
+      name = "Pico Matutino",
+      startMinuteOfDay = 360, // 06:00
+      endMinuteOfDay = 599, // 09:59
       suggestedContext = TariffContext.DINAMICA,
-      demandLevel = "Muy Alta · Anclas educativas e IMSS",
-      description = "06:45–10:15 hrs: alta rotación hacia HGZ 71, UMF 180/195, Secundarias 110/856/104, IACH e intra-núcleo.",
+      demandLevel = "Pico Matutino · Racha 3/3 y CDMX $300/h",
+      description = "06:00–09:59 hrs: Caseta Chalco, Puente Rojo, Av. Cuauhtémoc, Av. Tezozómoc (Valle), Caseta San Marcos Ixtapaluca. Prioridad racha limpia TVF (3 viajes) y $300/h hacia CDMX.",
       isHighTariffWindow = true,
     ),
     TimeBlock(
       id = "valle_matutino",
       name = "Valle Matutino",
-      startMinuteOfDay = 615, // 10:15
-      endMinuteOfDay = 719, // 11:59
+      startMinuteOfDay = 600, // 10:00
+      endMinuteOfDay = 779, // 12:59
       suggestedContext = TariffContext.BASE,
-      demandLevel = "Moderada · Candado periferia activo",
-      description = "10:15–12:00 hrs: demanda moderada; activar candado contra salidas vacías a periferia.",
+      demandLevel = "Valle · Motor apagado · ≥ $160–$200/h",
+      description = "10:00–12:59 hrs: Centro Chalco, Mercado Acapol, Plaza Patio/Sendero, Hospital General, Av. Alfredo del Mazo. Motor apagado en anclas, máx 7 min en calles secundarias.",
       isHighTariffWindow = false,
+    ),
+    TimeBlock(
+      id = "pico_escolar_comida",
+      name = "Pico Escolar / Comida",
+      startMinuteOfDay = 780, // 13:00
+      endMinuteOfDay = 1019, // 16:59
+      suggestedContext = TariffContext.SUPER,
+      demandLevel = "Alta Frecuencia · Cortos 8–14 min",
+      description = "13:00–16:59 hrs: Portal Chalco, La Bomba, Centro Valle/Xico, Galerías Ixtapaluca. Viajes cortos (8–14 min) en cuadrícula plana con candado estricto a periferia.",
+      isHighTariffWindow = true,
     ),
     TimeBlock(
       id = "pico_vespertino",
-      name = "Pico Vespertino / Entrada",
-      startMinuteOfDay = 720, // 12:00
-      endMinuteOfDay = 869, // 14:29
-      suggestedContext = TariffContext.SUPER,
-      demandLevel = "Máxima Densidad · Encadenados y Recompensas",
-      description = "12:00–14:30 hrs: máxima densidad de viajes encadenados y ventana clave de Recompensas en núcleo.",
-      isHighTariffWindow = true,
-    ),
-    TimeBlock(
-      id = "ventana_valle",
-      name = "Ventana Valle / Transición",
-      startMinuteOfDay = 870, // 14:30
-      endMinuteOfDay = 1049, // 17:29
-      suggestedContext = TariffContext.BASE,
-      demandLevel = "Enfriamiento · Protección de retorno",
-      description = "14:30–17:30 hrs: enfriamiento de tarifa base; exigir protección de retorno hacia Ixtapaluca, Valle o pueblos.",
-      isHighTariffWindow = false,
-    ),
-    TimeBlock(
-      id = "pico_nocturno",
-      name = "Pico Nocturno / Caza de Bonos",
-      startMinuteOfDay = 1050, // 17:30
-      endMinuteOfDay = 1349, // 22:29
+      name = "Pico Vespertino / Retorno",
+      startMinuteOfDay = 1020, // 17:00
+      endMinuteOfDay = 1259, // 20:59
       suggestedContext = TariffContext.DINAMICA,
-      demandLevel = "Alta Frecuencia · Bonos y Recompensas",
-      description = "17:30–22:30 hrs: alta frecuencia Express y Pon tu Precio + Bonos; disciplina en núcleo sobre piso $/min.",
+      demandLevel = "Pico Vespertino · Retorno y Tarjeta +25%",
+      description = "17:00–20:59 hrs: Paradero Santa Marta, Caseta Chalco, Puente Blanco, Av. Solidaridad, Los Héroes. Retorno dirigido, tarjeta +25% (0.899) y evitar trampa Valle de los Volcanes / San Lucas.",
       isHighTariffWindow = true,
     ),
     TimeBlock(
-      id = "bloque_nocturno",
-      name = "Cierre Nocturno",
-      startMinuteOfDay = 1350, // 22:30
-      endMinuteOfDay = 1439, // 23:59
+      id = "noche_cierre_turno",
+      name = "Noche / Cierre de Turno",
+      startMinuteOfDay = 1260, // 21:00
+      endMinuteOfDay = 239, // 03:59 (cruza medianoche)
       suggestedContext = TariffContext.FORANEA,
-      demandLevel = "Media-Baja · Nocturno",
-      description = "22:30–00:00 hrs: evitar bordes sin regreso; aplicar cobertura Foránea.",
+      demandLevel = "Nocturno · Avenidas Iluminadas ≥ $250/h",
+      description = "21:00–03:59 hrs: avenidas iluminadas (Centro Chalco, Av. Cuauhtémoc, Blvd. Cuauhtémoc). Candado en bordes oscuros, exigir ≥ $250–$300/h y Corte Limpio al cierre.",
       isHighTariffWindow = false,
     ),
   )
@@ -116,9 +96,17 @@ object TariffClockAndSurveillanceEngine {
     return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
   }
 
+  private fun isMinuteInBlock(min: Int, block: TimeBlock): Boolean {
+    return if (block.startMinuteOfDay <= block.endMinuteOfDay) {
+      min in block.startMinuteOfDay..block.endMinuteOfDay
+    } else {
+      min >= block.startMinuteOfDay || min <= block.endMinuteOfDay
+    }
+  }
+
   fun currentBlock(nowMs: Long): TimeBlock {
     val min = minuteOfDay(nowMs)
-    return timeBlocks.firstOrNull { min in it.startMinuteOfDay..it.endMinuteOfDay } ?: timeBlocks.first()
+    return timeBlocks.firstOrNull { isMinuteInBlock(min, it) } ?: timeBlocks.first()
   }
 
   fun nextBlock(current: TimeBlock): TimeBlock {
@@ -128,8 +116,14 @@ object TariffClockAndSurveillanceEngine {
 
   fun minutesUntilNextBlock(current: TimeBlock, nowMs: Long): Int {
     val min = minuteOfDay(nowMs)
-    val diff = (current.endMinuteOfDay + 1) - min
-    return if (diff > 0) diff else (1440 - min)
+    val endExclusive = current.endMinuteOfDay + 1
+    return if (current.startMinuteOfDay <= current.endMinuteOfDay) {
+      val diff = endExclusive - min
+      if (diff > 0) diff else (1440 - min)
+    } else {
+      // Bloque que cruza medianoche (ej. 21:00..03:59)
+      if (min >= current.startMinuteOfDay) (1440 - min) + endExclusive else (endExclusive - min).coerceAtLeast(1)
+    }
   }
 
   fun suggestedContextFor(nowMs: Long, geoMatch: ChalcoGeography.GeoMatch): TariffContext {
@@ -137,29 +131,25 @@ object TariffClockAndSurveillanceEngine {
       return TariffContext.FORANEA
     }
     val block = currentBlock(nowMs)
-    if (block.id == "nocturno_profundo" && geoMatch.cell.zoneType == ZoneType.FRIA_BORDE) {
+    if (block.id == "noche_cierre_turno" && geoMatch.cell.zoneType == ZoneType.FRIA_BORDE) {
       return TariffContext.FORANEA
     }
-    if (block.id == "nocturno_profundo" && geoMatch.cell.zoneType == ZoneType.NUCLEO) {
-      return TariffContext.BASE
+    if (block.id == "noche_cierre_turno" && geoMatch.cell.zoneType == ZoneType.NUCLEO) {
+      return TariffContext.DINAMICA
     }
-    if ((block.id == "valle_matutino" || block.id == "ventana_valle") && geoMatch.cell.zoneType == ZoneType.FRIA_BORDE) {
+    if (block.id == "valle_matutino" && geoMatch.cell.zoneType == ZoneType.FRIA_BORDE) {
       return TariffContext.FORANEA
-    }
-    if (block.id == "bloque_nocturno" && geoMatch.cell.zoneType == ZoneType.NUCLEO) {
-      return TariffContext.BASE
     }
     return block.suggestedContext
   }
 
   private fun blockTransitionAdvice(next: TimeBlock): String = when (next.id) {
-    "madrugada_inversa" -> "Salidas rentables desde San Martín Xico Nuevo, Cuautlalpan y Paseos hacia Núcleo / Zona Industrial."
-    "pico_matutino" -> "Posiciónate en Triángulo 1/2 o Eje Troncal para rebote en anclas educativas e IMSS."
-    "valle_matutino" -> "Activa candado contra salidas vacías a periferia; exige FORÁNEA en corredores."
-    "pico_vespertino" -> "Máxima densidad de encadenados y Recompensas dentro de Triángulo 1 y Triángulo 2."
-    "ventana_valle" -> "Enfriamiento de tarifa base; exige protección de retorno hacia Ixtapaluca, Valle o pueblos."
-    "pico_nocturno" -> "Caza de Bonos (Express / Pon tu Precio + Recompensas) manteniendo piso $/min."
-    else -> "Evita bordes sin regreso y aplica protección FORÁNEA fuera del núcleo."
+    "madrugada_inversa" -> "Posiciónate en San Pablo Atlazalpan, Chimalpa, Héroes Chalco o San Buenaventura (evita Emiliano Zapata); viajes >20 min ≥ $200/h."
+    "pico_matutino" -> "Muévete hacia Caseta Chalco, Puente Rojo, Av. Cuauhtémoc, Tezozómoc o San Marcos; racha 3/3 y $300/h a CDMX."
+    "valle_matutino" -> "Apaga motor en Centro Chalco, Acapol, Patio/Sendero o Hospital General; exige ≥ $160–$200/h."
+    "pico_escolar_comida" -> "Caza viajes cortos 8–14 min en Portal Chalco, La Bomba, Centro Valle/Xico o Galerías Ixtapaluca con candado a periferia."
+    "pico_vespertino" -> "Aplica retorno dirigido en Santa Marta, Caseta Chalco, Puente Blanco o Solidaridad; evita Valle de los Volcanes y San Lucas."
+    else -> "Cierra en avenidas iluminadas (Centro Chalco, Av. Cuauhtémoc, Blvd. Cuauhtémoc) con candado a bordes oscuros y ≥ $250/h."
   }
 
   private fun operationalPatternNote(
@@ -171,16 +161,19 @@ object TariffClockAndSurveillanceEngine {
     if (geoMatch.cell.zoneType == ZoneType.NUCLEO && triangulation != null) {
       val anchors = triangulation.anchorHints.take(2).joinToString(" / ")
       return when (block.id) {
-        "valle_matutino" -> "${triangulation.name} · Candado periferia activo; prioriza rebotes en $anchors."
-        "ventana_valle" -> "${triangulation.name} · Exige FORÁNEA si sales hacia Ixtapaluca, Valle o pueblos."
-        "pico_nocturno" -> "${triangulation.name} · Modo caza de bonos Express/Pon tu Precio sin bajar piso."
+        "valle_matutino" -> "Centro/Acapol/Patio · Motor apagado en anclas ($anchors), máx 7 min en calles secundarias."
+        "pico_escolar_comida" -> "Cuadrícula plana 8–14 min en Portal Chalco / La Bomba / Centro Valle · Candado periferia estricto."
+        "pico_vespertino" -> "Retorno dirigido + Tarjeta +25% (0.899); evita Valle de los Volcanes y San Lucas."
+        "noche_cierre_turno" -> "Avenidas iluminadas (Centro/Cuauhtémoc) ≥ $250–$300/h; aplica Corte Limpio al cierre."
         else -> "${triangulation.name} (${triangulation.cycleNote}) · Anclas: $anchors."
       }
     }
     if (geoMatch.cell.zoneType == ZoneType.FRIA_BORDE && corridor != null) {
       return when (block.id) {
-        "madrugada_inversa" -> "${corridor.name} · Madrugada Inversa rentable hacia Núcleo / Zona Industrial."
-        "valle_matutino", "ventana_valle" -> "${corridor.name} · Hora valle: exige tarifa FORÁNEA y tolerancia máx 8 min."
+        "madrugada_inversa" -> "${corridor.name} · Madrugada Inversa (04:00–05:59): exige ≥ $200/h y ≥ $10/km rumbo a autopista/CDMX."
+        "valle_matutino" -> "${corridor.name} · Valle Matutino: exige tarifa FORÁNEA y retorno al núcleo."
+        "pico_vespertino" -> "${corridor.name} · Evita trampa Valle de los Volcanes / San Lucas; prioriza retorno dirigido."
+        "noche_cierre_turno" -> "${corridor.name} · Candado en bordes oscuros: vuelve a avenidas iluminadas o exige ≥ $250/h."
         else -> "${corridor.name} · ${corridor.rule}"
       }
     }
@@ -206,36 +199,36 @@ object TariffClockAndSurveillanceEngine {
     val rotateSpoken: String,
   )
 
-  private fun strategicNodeFor(cellId: String): StrategicNodeHint = when (cellId) {
+  private fun strategicNodeFor(cellId: String, blockId: String): StrategicNodeHint = when (cellId) {
     "nucleo_centro_chalco" -> StrategicNodeHint(
-      nodeLabel = "Centro Chalco / Mercado Acapol / Portal Chalco",
-      spokenNode = "Portal Chalco o Mercado Acapol",
-      stayPlace = "Casco de San Juan / Mercado Acapol / Portal Chalco (Triángulo 1)",
-      stayAnchors = "Soriana Mercado, Mercado Acapol, Plaza Chalco o Sec. 110",
+      nodeLabel = if (blockId == "pico_escolar_comida") "Portal Chalco / La Bomba" else "Centro Chalco / Mercado Acapol / Portal Chalco",
+      spokenNode = if (blockId == "pico_escolar_comida") "Portal Chalco o La Bomba" else "Centro Chalco o Mercado Acapol",
+      stayPlace = "Centro Chalco / Mercado Acapol / Portal Chalco",
+      stayAnchors = "Mercado Acapol, Portal Chalco, Plaza Chalco o Av. Cuauhtémoc",
       compactZone = "Centro",
-      rotateTarget = "800 m hacia Eje Walmart / La Bomba / HGZ 71 IMSS",
+      rotateTarget = "800 m hacia Av. Cuauhtémoc / La Bomba / Plaza Patio",
       rotateCompact = "La Bomba",
-      rotateSpoken = "La Bomba y Walmart",
+      rotateSpoken = "Avenida Cuauhtémoc y La Bomba",
     )
     "nucleo_jacalones_culturas" -> StrategicNodeHint(
-      nodeLabel = "Jardines / Culturas / Villas Chalco",
-      spokenNode = "Chalco Centro o Villas",
-      stayPlace = "Jardines / Culturas / Zapata (Triángulo 2)",
-      stayAnchors = "UMF 180 / 195 IMSS, Villas o Prim. Ignacio Manuel Altamirano",
+      nodeLabel = "Caseta Chalco / Puente Rojo / Villas",
+      spokenNode = "Caseta Chalco o Villas",
+      stayPlace = "Jardines / Culturas / Puente Rojo",
+      stayAnchors = "Puente Rojo, Hospital General, Av. Solidaridad o UMF 180",
       compactZone = "Culturas",
-      rotateTarget = "800 m hacia Chalco Centro / Mercado Acapol / Soriana Mercado",
+      rotateTarget = "800 m hacia Centro Chalco / Mercado Acapol / Av. Cuauhtémoc",
       rotateCompact = "Centro",
-      rotateSpoken = "Centro Chalco y Portal Chalco",
+      rotateSpoken = "Centro Chalco y Mercado Acapol",
     )
     else -> StrategicNodeHint(
-      nodeLabel = "La Bomba / Walmart / Villas Chalco",
-      spokenNode = "La Bomba o Villas Chalco",
-      stayPlace = "La Bomba / Walmart / Villas / Solidaridad (Eje Troncal)",
-      stayAnchors = "Walmart / Krispy Kreme, Villas, HGZ 71 IMSS o Sec. 104 / 856",
+      nodeLabel = "La Bomba / Av. Cuauhtémoc / Plaza Patio",
+      spokenNode = "La Bomba o Plaza Patio",
+      stayPlace = "La Bomba / Av. Cuauhtémoc / Av. Solidaridad",
+      stayAnchors = "La Bomba, Plaza Patio/Sendero, Blvd. Cuauhtémoc o Hospital General",
       compactZone = "La Bomba",
-      rotateTarget = "800 m hacia Casco de San Juan / Soriana Mercado o Portal Chalco",
+      rotateTarget = "800 m hacia Centro Chalco / Portal Chalco o Caseta Chalco",
       rotateCompact = "Centro",
-      rotateSpoken = "Centro Chalco y Soriana Mercado",
+      rotateSpoken = "Centro Chalco y Portal Chalco",
     )
   }
 
@@ -245,20 +238,18 @@ object TariffClockAndSurveillanceEngine {
   ): String = when {
     !geoMatch.isKnownStudiedZone || geoMatch.cell.zoneType == ZoneType.FORANEA ->
       "Zona externa sin historial: riesgo de retorno vacío; tarifa sugerida $75–$120 MXN con protección FORÁNEA."
-    geoMatch.cell.zoneType == ZoneType.FRIA_BORDE && block.id == "madrugada_inversa" ->
-      "Demanda inversa fuerte hacia Núcleo Chalco / Zona Industrial; tarifa esperada $60–$95 MXN."
-    geoMatch.cell.zoneType == ZoneType.FRIA_BORDE ->
-      "Baja continuidad y riesgo de arrastre periférico; espera viajes puente $55–$85 MXN o regresa al núcleo."
+    block.id == "madrugada_inversa" ->
+      "Inversión geográfica 04:00–05:59: salidas >20 min hacia autopista/CDMX ≥ $200/h y ≥ $10/km (evita Emiliano Zapata)."
     block.id == "pico_matutino" ->
-      "Alta rotación de viajes cortos escolares e IMSS; promedio esperado $48–$68 MXN ($220–$300/h)."
+      "Pico matutino: prioridad racha limpia TVF (3 viajes) y salidas a CDMX ≥ $300/h ($60–$140 MXN)."
+    block.id == "valle_matutino" ->
+      "Valle matutino: demanda selectiva ≥ $160–$200/h en anclas (Acapol, Patio, Hospital); máx 7 min en secundarias."
+    block.id == "pico_escolar_comida" ->
+      "Pico escolar/comida: alta rotación de cortos 8–14 min en cuadrícula plana ($45–$68 MXN), candado estricto a periferia."
     block.id == "pico_vespertino" ->
-      "Máxima densidad de viajes encadenados y Recompensas; promedio esperado $50–$75 MXN ($260–$350/h)."
-    block.id == "pico_nocturno" ->
-      "Alta frecuencia Express / Pon tu Precio + Bonos; promedio esperado $55–$80 MXN ($240–$320/h)."
-    block.id == "valle_matutino" || block.id == "ventana_valle" ->
-      "Hora valle con rotación moderada y riesgo de arrastre periférico; tarifa promedio $45–$65 MXN."
+      "Pico vespertino/retorno: demanda fuerte en Santa Marta, Caseta y Solidaridad; +25% tarjeta y evita Volcanes/San Lucas."
     else ->
-      "Demanda nocturna selectiva; cuida retorno al núcleo, promedio esperado $60–$90 MXN."
+      "Noche / cierre de turno: opera solo avenidas iluminadas ≥ $250–$300/h; aplica Corte Limpio al cerrar."
   }
 
   private fun formatClockHourMinute(ms: Long): String {
@@ -299,16 +290,24 @@ object TariffClockAndSurveillanceEngine {
     val idleRound = idleMin.roundToInt()
     val expectation = demandExpectationFor(block, geoMatch)
     val certainty = resolveCertaintyForCell(geoMatch, calibratedMemory)
-    val streakNote = if (completedTripsToday < 3) {
-      "Prioriza racha limpia TVF (${completedTripsToday}/3 sin cancelar). "
+    val streakDisplay = if (shift.cleanStreakCount > 0 || shift.streakResetCount > 0) {
+      shift.cleanStreakCount
+    } else {
+      completedTripsToday
+    }
+    val streakNote = if (streakDisplay < 3) {
+      "Prioriza racha limpia TVF (${streakDisplay}/3 sin cancelar). "
     } else ""
 
     // 1. Fuera de polígonos estudiados / periferia externa
-    if (!geoMatch.isKnownStudiedZone || cell.zoneType == ZoneType.FORANEA) {
+    if (!geoMatch.isKnownStudiedZone || cell.zoneType == ZoneType.FORANEA || shift.isPeripheryReturnLockActive) {
       val nav = ChalcoGeography.navigationHintToNucleo(shift.lastGpsLat, shift.lastGpsLon, cell)
       val distStr = "%.1f km".format(Locale.US, nav.distanceKm.coerceAtLeast(1.0))
-      val action = if (shift.status == ShiftStatus.CONECTADO) {
-        "Estás en periferia externa: activa filtro o exige tarifa FORÁNEA solo rumbo a núcleo Chalco."
+      val isExternal = !geoMatch.isKnownStudiedZone || cell.zoneType == ZoneType.FORANEA
+      val action = if (shift.isPeripheryReturnLockActive) {
+        "Candado Retorno al Núcleo activo: rechaza salidas adicionales y acepta solo viajes hacia Chalco, Valle o Ixtapaluca."
+      } else if (shift.status == ShiftStatus.CONECTADO) {
+        "Estás en periferia externa: activa Retorno al Núcleo o exige tarifa FORÁNEA solo rumbo a núcleo."
       } else {
         "Estás desconectado fuera de cobertura calibrada (${cell.name}). Regresa al núcleo o exige FORÁNEA al conectarte."
       }
@@ -316,11 +315,15 @@ object TariffClockAndSurveillanceEngine {
       return IdleGuidanceDirective(
         actionWhatToDo = action,
         whereToGo = whereToGo,
-        shortPillLabel = "→ Chalco $distStr",
-        voiceSummary = "Estás en periferia en ${cell.name}. Activa filtro o acepta solo viajes rumbo a núcleo Chalco.",
-        fingerprint = "DIR:FORANEA:${shift.status.name}:${cell.id}:${block.id}",
+        shortPillLabel = if (shift.isPeripheryReturnLockActive) "🔒 RETORNO NÚCLEO" else "→ Chalco $distStr",
+        voiceSummary = if (shift.isPeripheryReturnLockActive) {
+          "Candado de retorno activo. Acepta solo viajes hacia núcleo Chalco, Valle o Ixtapaluca."
+        } else {
+          "Estás en periferia en ${cell.name}. Activa filtro o acepta solo viajes rumbo a núcleo Chalco."
+        },
+        fingerprint = "DIR:FORANEA:${shift.status.name}:${cell.id}:${block.id}:${shift.isPeripheryReturnLockActive}",
         whatToExpect = expectation,
-        certaintyTag = CertaintyTag.INFO_INSUFICIENTE,
+        certaintyTag = if (isExternal) CertaintyTag.INFO_INSUFICIENTE else certainty,
       )
     }
 
@@ -332,20 +335,20 @@ object TariffClockAndSurveillanceEngine {
         "En $minsToNext min inicia ${next.name}. "
       } else ""
       val minOfDay = minuteOfDay(nowMs)
-      val isEarlyInversion = minOfDay < 360 || block.id == "madrugada_inversa"
+      val isEarlyInversion = minOfDay in 240..359 || block.id == "madrugada_inversa"
 
       if (shift.status != ShiftStatus.CONECTADO) {
         if (block.id == "madrugada_inversa") {
           val leadVerb = if (shift.status == ShiftStatus.PAUSADO) {
-            "Turno en pausa en Madrugada Inversa: reanuda aquí para cazar salidas al núcleo (máx 8 min)."
+            "Turno en pausa en Madrugada Inversa: reanuda aquí para cazar salidas >20 min hacia autopista o CDMX."
           } else {
-            "${streakNote}Madrugada Inversa activa: conéctate ya para capturar salidas rentables al núcleo Chalco."
+            "${streakNote}Madrugada Inversa (04:00–05:59): conéctate ya para salidas ≥ $200/h hacia autopista o CDMX."
           }
           return IdleGuidanceDirective(
             actionWhatToDo = "$clockLead$leadVerb",
-            whereToGo = "Quédate en ${cell.name} esperando salida al Núcleo / Zona Industrial (si pasan 8 min, ve ${nav.directionLabel} a ${nav.targetAnchor}, $distStr).",
+            whereToGo = "Posiciónate en San Pablo Atlazalpan, Chimalpa, Héroes Chalco o San Buenaventura (evita Emiliano Zapata).",
             shortPillLabel = "MAD.INV · Borde",
-            voiceSummary = "Estás en ${cell.name} en madrugada inversa. Conéctate ahora para agarrar salidas hacia núcleo Chalco.",
+            voiceSummary = "Estás en ${cell.name} en madrugada inversa. Conéctate ahora para salidas mayores a veinte minutos hacia autopista.",
             fingerprint = "DIR:FRIA_MADRUGADA:${shift.status.name}:${cell.id}",
             whatToExpect = expectation,
             certaintyTag = CertaintyTag.RESPALDADA,
@@ -369,10 +372,10 @@ object TariffClockAndSurveillanceEngine {
 
       if (isEarlyInversion && idleMin < 8.0) {
         return IdleGuidanceDirective(
-          actionWhatToDo = "${clockLead}Demanda inversa antes de 06:45 ($idleRound/8 min): espera salida al Núcleo o activa filtro de regreso.",
-          whereToGo = "Quédate en ${cell.name} apuntando hacia Núcleo / Zona Industrial (si cumples 8 min, ve ${nav.directionLabel} a ${nav.targetAnchor}).",
+          actionWhatToDo = "${clockLead}Inversión geográfica ($idleRound/8 min): caza viajes >20 min ≥ $200/h y ≥ $10/km (evita Emiliano Zapata).",
+          whereToGo = "Quédate en ${cell.name} rumbo a autopista/CDMX (si cumples 8 min, ve ${nav.directionLabel} a ${nav.targetAnchor}).",
           shortPillLabel = "MAD.INV $idleRound/8m",
-          voiceSummary = "Estás en periferia ${cell.name}. Aprovecha demanda inversa rumbo a núcleo Chalco hasta ocho minutos.",
+          voiceSummary = "Estás en ${cell.name}. Busca salidas largas hacia autopista o CDMX sobre doscientos pesos por hora.",
           fingerprint = "DIR:FRIA_CONN_MADRUGADA:${cell.id}",
           whatToExpect = expectation,
           certaintyTag = certainty,
@@ -381,7 +384,7 @@ object TariffClockAndSurveillanceEngine {
 
       if (idleMin >= 8.0) {
         return IdleGuidanceDirective(
-          actionWhatToDo = "${clockLead}Cumpliste 8 min sin oferta en periferia: sal de inmediato rumbo al núcleo.",
+          actionWhatToDo = "${clockLead}Cumpliste 8 min sin oferta en periferia: activa Retorno al Núcleo o haz Corte Limpio (desconecta 2 min).",
           whereToGo = "Regresa ${nav.directionLabel} hacia ${nav.targetAnchor} ($distStr).",
           shortPillLabel = "SALIR → $distStr",
           voiceSummary = "Ocho minutos en periferia. Regresa ${nav.directionLabel} hacia ${nav.targetAnchor}.",
@@ -391,16 +394,16 @@ object TariffClockAndSurveillanceEngine {
         )
       }
 
-      val valleyRule = if (block.id == "valle_matutino" || block.id == "ventana_valle") {
-        "en hora valle exige contexto FORÁNEA."
+      val valleyRule = if (block.id == "valle_matutino" || block.id == "noche_cierre_turno") {
+        "exige contexto FORÁNEA o regresa al núcleo."
       } else {
-        "activa filtro o acepta solo viajes rumbo a núcleo Chalco."
+        "activa Retorno al Núcleo o acepta solo viajes hacia Chalco, Valle o Ixtapaluca."
       }
       return IdleGuidanceDirective(
         actionWhatToDo = "${clockLead}Espera máx 8 min ($idleRound/8 min) en periferia; $valleyRule",
         whereToGo = "Prepárate para volver ${nav.directionLabel} hacia ${nav.targetAnchor} ($distStr).",
         shortPillLabel = "ESP $idleRound/8m → $distStr",
-        voiceSummary = "Estás en periferia ${cell.name}. Activa filtro o acepta solo viajes rumbo a núcleo Chalco.",
+        voiceSummary = "Estás en periferia ${cell.name}. Acepta solo viajes rumbo a núcleo Chalco, Valle o Ixtapaluca.",
         fingerprint = "DIR:FRIA_WAIT:${cell.id}:${block.id}",
         whatToExpect = expectation,
         certaintyTag = certainty,
@@ -408,7 +411,7 @@ object TariffClockAndSurveillanceEngine {
     }
 
     // 3. Dentro del Polígono Central (ZoneType.NUCLEO)
-    val node = strategicNodeFor(cell.id)
+    val node = strategicNodeFor(cell.id, block.id)
     val clockLead = if (minsToNext in 1..10 && block.id != next.id) {
       "En $minsToNext min inicia ${next.name}. "
     } else ""
@@ -463,10 +466,10 @@ object TariffClockAndSurveillanceEngine {
 
     if (idleMin >= 6.0) {
       return IdleGuidanceDirective(
-        actionWhatToDo = "${clockLead}Celda fría ($idleRound min sin oferta): desplázate 800 m sin dar vueltas exploratorias.",
+        actionWhatToDo = "${clockLead}Celda fría ($idleRound min sin oferta): muévete al eje o aplica Corte Limpio (desconecta 2 min y reconecta).",
         whereToGo = "Muévete al eje principal: ${node.rotateTarget}.",
         shortPillLabel = "ROTAR → ${node.rotateCompact}",
-        voiceSummary = "Celda fría en ${cell.name}, desplázate ochocientos metros hacia ${node.rotateSpoken}. Evita quedarte en punto muerto.",
+        voiceSummary = "Celda fría en ${cell.name}, desplázate ochocientos metros hacia ${node.rotateSpoken} o haz corte limpio de dos minutos.",
         fingerprint = "DIR:NUCLEO_ROTATE6:${cell.id}:${block.id}",
         whatToExpect = expectation,
         certaintyTag = CertaintyTag.RESPALDADA,
@@ -474,10 +477,12 @@ object TariffClockAndSurveillanceEngine {
     }
 
     val strategyTip = when {
-      completedTripsToday < 3 -> "completa tu racha limpia TVF (${completedTripsToday}/3) sin cancelar."
-      block.id == "pico_nocturno" -> "caza Express y Pon tu Precio + Bonos sin bajar de $${NiviConstants.PER_MIN_FLOOR}/min."
-      block.id == "pico_vespertino" -> "caza encadenados y Recompensas en triángulo central."
-      block.id == "valle_matutino" || block.id == "ventana_valle" -> "mantén candado periferia y exige FORÁNEA si te sacan."
+      streakDisplay < 3 -> "completa tu racha limpia TVF (${streakDisplay}/3) sin cancelar."
+      block.id == "pico_matutino" -> "prioridad racha 3/3 y salidas hacia CDMX sobre $300/h."
+      block.id == "pico_escolar_comida" -> "caza viajes cortos 8–14 min en cuadrícula plana con candado estricto a periferia."
+      block.id == "pico_vespertino" -> "prioriza retorno dirigido y +25% con tarjeta (evita Volcanes y San Lucas)."
+      block.id == "valle_matutino" -> "apaga motor en anclas, exige ≥ $160–$200/h y máx 7 min en secundarias."
+      block.id == "noche_cierre_turno" -> "opera avenidas iluminadas ≥ $250–$300/h y cierra con Corte Limpio."
       else -> "acepta viajes rentables sobre $${NiviConstants.PER_MIN_FLOOR}/min."
     }
     val waitStepTag = if (idleMin >= 4.0) "WAIT4" else "STAY"
@@ -612,7 +617,7 @@ object TariffClockAndSurveillanceEngine {
     )
 
     // Estado 6: FUERA DE ZONA / PERIFERIA (Modo Retorno)
-    if (!geoMatch.isKnownStudiedZone || geoMatch.cell.zoneType != ZoneType.NUCLEO) {
+    if (!geoMatch.isKnownStudiedZone || geoMatch.cell.zoneType != ZoneType.NUCLEO || shift.isPeripheryReturnLockActive) {
       return PredictiveStateDirective(
         state = OperationalEngineState.FUERA_DE_ZONA_RETORNO,
         certaintyTag = idleDir.certaintyTag,
@@ -942,8 +947,8 @@ object TariffClockAndSurveillanceEngine {
         val dir = ChalcoGeography.directionToNucleoHint(shift.lastGpsLat, shift.lastGpsLon)
         val fp = "COLD_8M:${geoMatch.cell.id}"
         val corrLabel = corridor?.name ?: geoMatch.cell.municipality
-        val valleyNote = if (block.id == "valle_matutino" || block.id == "ventana_valle") {
-          " Exige FORÁNEA en hora valle."
+        val valleyNote = if (block.id == "valle_matutino" || block.id == "noche_cierre_turno") {
+          " Exige FORÁNEA o activa Retorno al Núcleo."
         } else ""
         return SurveillanceCycleResult(
           primaryAlert = SurveillanceAlert(
@@ -952,7 +957,7 @@ object TariffClockAndSurveillanceEngine {
             title = "8 min sin oferta en Zona Fría",
             message = "Límite de 8 min alcanzado en ${geoMatch.cell.name} ($corrLabel). Inicia retorno dirigido $dir.$valleyNote",
             voicePhrase = idleDirective?.voiceSummary ?: "Ocho minutos frío. Regresa al núcleo.",
-            recommendedContext = if (block.id == "valle_matutino" || block.id == "ventana_valle") TariffContext.FORANEA else autoContext,
+            recommendedContext = if (block.id == "valle_matutino" || block.id == "noche_cierre_turno") TariffContext.FORANEA else autoContext,
             fingerprint = fp,
             timestampMs = nowMs,
             actionWhatToDo = act,
@@ -1049,9 +1054,9 @@ object TariffClockAndSurveillanceEngine {
       val fp = "COLD_WAIT:${geoMatch.cell.id}:${block.id}"
       val corrName = corridor?.name ?: geoMatch.cell.municipality
       val certaintyNote = if (block.id == "madrugada_inversa") {
-        "$corrName · Madrugada Inversa (05:00–06:45): salidas rentables hacia Núcleo / Zona Industrial."
-      } else if (block.id == "valle_matutino" || block.id == "ventana_valle") {
-        "$corrName · Hora valle: exigir contexto FORÁNEA."
+        "$corrName · Madrugada Inversa (04:00–05:59): salidas >20 min hacia autopista/CDMX."
+      } else if (block.id == "valle_matutino" || block.id == "noche_cierre_turno") {
+        "$corrName · Exigir contexto FORÁNEA o retorno al núcleo."
       } else {
         "$corrName · Borde periférico vigilado."
       }

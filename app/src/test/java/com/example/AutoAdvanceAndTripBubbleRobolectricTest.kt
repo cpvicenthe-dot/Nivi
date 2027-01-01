@@ -26,33 +26,33 @@ import java.util.concurrent.TimeUnit
 class AutoAdvanceAndTripBubbleRobolectricTest {
 
   @Test
-  fun `auto advance progresses through min and km fields and evaluates automatically`() {
+  fun `auto advance progresses from fare to total minutes and evaluates via primary action`() {
     val app = ApplicationProvider.getApplicationContext<Application>()
     val controller = NiviRuntimeController.getInstance(app)
     controller.clearOfferDraft()
-    controller.setOfferModality(Modality.PON_TU_PRECIO)
+    controller.setOfferModality(Modality.EXPRESS)
     controller.setOfferPaymentMethod(PaymentMethod.EFECTIVO)
     assertEquals(0, controller.uiState.value.offerDraft.activeFieldIndex)
 
-    // 17 min totales -> 2 dígitos avanzan automático a KM TOTALES (campo 1)
+    // $120 -> >= $100 avanza automático en 650 ms a MIN TOTALES (campo 1)
     controller.onKeypadDigit("1")
-    controller.onKeypadDigit("7")
-    ShadowLooper.idleMainLooper(380, TimeUnit.MILLISECONDS)
+    controller.onKeypadDigit("2")
+    controller.onKeypadDigit("0")
+    ShadowLooper.idleMainLooper(700, TimeUnit.MILLISECONDS)
     assertEquals(1, controller.uiState.value.offerDraft.activeFieldIndex)
 
-    // 4.3 km totales -> decimal X.Y evalúa automático sin tocar SIGUIENTE
-    controller.onKeypadDigit("4")
-    controller.onKeypadDigit(".")
-    controller.onKeypadDigit("3")
-    ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS)
+    // 17 min totales -> EVALUAR
+    controller.onKeypadDigit("1")
+    controller.onKeypadDigit("7")
+    controller.onKeypadAdvance()
+    ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
 
     val eval = controller.uiState.value.currentEvaluation
     assertNotNull(eval)
-    assertEquals(17.0, eval!!.minTotal, 0.01)
-    assertEquals(4.3, eval.kmTotal, 0.01)
+    assertEquals(120.0, eval!!.grossShownFare, 0.01)
+    assertEquals(17.0, eval.minTotal, 0.01)
     assertEquals(OfferVerdict.VERDE, eval.verdict)
 
-    // Limpiar para no afectar pruebas posteriores en el mismo Application
     controller.rejectEvaluatedOffer()
     ShadowLooper.idleMainLooper()
     assertNull(controller.uiState.value.currentEvaluation)
@@ -67,8 +67,9 @@ class AutoAdvanceAndTripBubbleRobolectricTest {
     controller.setOfferPaymentMethod(PaymentMethod.EFECTIVO)
     ShadowLooper.idleMainLooper()
 
+    // Ingresar 15 min en campo 1 (MIN TOTALES) y evaluar
+    controller.selectOfferField(1)
     controller.applyQuickPresetAndAdvance("15")
-    controller.applyQuickPresetAndAdvance("4")
     ShadowLooper.idleMainLooper()
     assertNotNull(controller.uiState.value.currentEvaluation)
 
@@ -80,8 +81,8 @@ class AutoAdvanceAndTripBubbleRobolectricTest {
 
     // Mientras va rumbo a recoger (usuario aún NO abordo), NO debe activar encadenado ni alerta de 7 min
     controller.syncTripMilestones(active.pickupStageStartMs + 3 * 60_000L)
+    controller.selectOfferField(1)
     controller.applyQuickPresetAndAdvance("10")
-    controller.applyQuickPresetAndAdvance("2.5")
     ShadowLooper.idleMainLooper()
     val preBoardingEval = controller.uiState.value.currentEvaluation
     assertNotNull(preBoardingEval)
@@ -102,8 +103,8 @@ class AutoAdvanceAndTripBubbleRobolectricTest {
     assertTrue(controller.uiState.value.activeTrip!!.chainedAlertSpoken)
 
     // Evaluar solicitud encadenada con el usuario a bordo
+    controller.selectOfferField(1)
     controller.applyQuickPresetAndAdvance("10")
-    controller.applyQuickPresetAndAdvance("2.5")
     ShadowLooper.idleMainLooper()
     val chainedEval = controller.uiState.value.currentEvaluation
     assertNotNull(chainedEval)
@@ -132,8 +133,8 @@ class AutoAdvanceAndTripBubbleRobolectricTest {
     ShadowLooper.idleMainLooper()
     org.junit.Assert.assertFalse(controller.uiState.value.offerDraft.isLongPickupOver8Min)
 
+    controller.selectOfferField(1)
     controller.applyQuickPresetAndAdvance("15")
-    controller.applyQuickPresetAndAdvance("4")
     ShadowLooper.idleMainLooper()
     assertNotNull(controller.uiState.value.currentEvaluation)
 
@@ -159,12 +160,16 @@ class AutoAdvanceAndTripBubbleRobolectricTest {
     controller.startPassengerTrip()
     controller.finishActiveTrip(actualFareOverride = 75.0, adjustmentReason = "Espera >3m")
     val deadline = System.currentTimeMillis() + 2500L
-    while (controller.todayTrips.value.isEmpty() && System.currentTimeMillis() < deadline) {
+    while (
+      controller.todayTrips.value.none { it.tripStatus == "COMPLETADO" && it.grossShown > 0.0 } &&
+        System.currentTimeMillis() < deadline
+    ) {
       ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
       Thread.sleep(20)
     }
+    ShadowLooper.idleMainLooper()
     assertNull(controller.uiState.value.activeTrip)
-    val lastTrip = controller.todayTrips.value.firstOrNull()
+    val lastTrip = controller.todayTrips.value.firstOrNull { it.tripStatus == "COMPLETADO" && it.grossShown > 0.0 }
     tripsJob.cancel()
     assertNotNull(lastTrip)
     assertEquals(75.0, lastTrip!!.grossShown, 0.01)

@@ -547,12 +547,13 @@ fun InicioScreen(
                 val paceText = if (bonusStatus.allCompleted) {
                   "Todas las fases completadas. Piso $${NiviConstants.PER_MIN_FLOOR}/min intacto."
                 } else {
-                  "Ritmo requerido: ${"%.1f".format(bonusStatus.requiredTripsPerHour)} viajes/h · Piso $${NiviConstants.PER_MIN_FLOOR}/min ($100/h) protegido"
+                  "Ritmo obligatorio: ${"%.1f".format(bonusStatus.mandatoryPaceTripsPerHour)} v/h · +$${bonusStatus.avgBonusPerRemainingTripMxn.roundToInt()}/viaje restante (${bonusStatus.remainingTotalTrips}v · Piso $100/h)"
                 }
                 Text(
                   text = paceText,
                   style = MaterialTheme.typography.labelSmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.testTag("bonus_prorated_pace_text"),
                 )
               } else {
                 Text(
@@ -1307,12 +1308,13 @@ private fun IdleGuidanceDirectiveCard(
 }
 
 @Composable
-private fun PhasedBonusConfigDialog(
+fun PhasedBonusConfigDialog(
   current: PhasedBonusConfig,
   onDismiss: () -> Unit,
   onSave: (PhasedBonusConfig) -> Unit,
 ) {
   var isEnabled by remember { mutableStateOf(current.active) }
+  var isIncremental by remember { mutableStateOf(current.isIncrementalStages) }
   var startTimeText by remember { mutableStateOf(NiviFormatters.formatMinuteOfDay(current.startMinuteOfDay)) }
   var endTimeText by remember { mutableStateOf(NiviFormatters.formatMinuteOfDay(current.endMinuteOfDay)) }
 
@@ -1328,7 +1330,9 @@ private fun PhasedBonusConfigDialog(
     title = { Text("🏆 Bono por Fases y Horario") },
     text = {
       Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier
+          .verticalScroll(rememberScrollState())
+          .testTag("phased_bonus_dialog"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(
@@ -1338,6 +1342,44 @@ private fun PhasedBonusConfigDialog(
         ) {
           Text("Activar seguimiento")
           Switch(checked = isEnabled, onCheckedChange = { isEnabled = it })
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("Etapas incrementales", style = MaterialTheme.typography.bodyMedium)
+            Text(
+              text = if (isIncremental) "Suma cada etapa (ej. 10 / 1 / 1 -> 12 viajes)" else "Metas acumuladas (ej. 6 / 12 / 18)",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Switch(
+            checked = isIncremental,
+            onCheckedChange = { isIncremental = it },
+            modifier = Modifier.testTag("bonus_incremental_switch"),
+          )
+        }
+        OutlinedButton(
+          onClick = {
+            isEnabled = true
+            isIncremental = true
+            p1TripsText = "10"
+            p1RewardText = "80"
+            p2TripsText = "1"
+            p2RewardText = "90"
+            p3TripsText = "1"
+            p3RewardText = "70"
+          },
+          shape = RoundedCornerShape(10.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("bonus_preset_10_1_1_button"),
+        ) {
+          Text("⚡ Cargar DiDi 10 / 1 / 1 ($80 / $90 / $70)")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedTextField(
@@ -1356,21 +1398,21 @@ private fun PhasedBonusConfigDialog(
           )
         }
         PhaseRowInputs(
-          label = "Fase 1",
+          label = if (isIncremental) "Etapa 1 (+v)" else "Fase 1",
           tripsText = p1TripsText,
           rewardText = p1RewardText,
           onTripsChange = { p1TripsText = it.filter(Char::isDigit) },
           onRewardChange = { p1RewardText = it.filter(Char::isDigit) },
         )
         PhaseRowInputs(
-          label = "Fase 2",
+          label = if (isIncremental) "Etapa 2 (+v)" else "Fase 2",
           tripsText = p2TripsText,
           rewardText = p2RewardText,
           onTripsChange = { p2TripsText = it.filter(Char::isDigit) },
           onRewardChange = { p2RewardText = it.filter(Char::isDigit) },
         )
         PhaseRowInputs(
-          label = "Fase 3",
+          label = if (isIncremental) "Etapa 3 (+v)" else "Fase 3",
           tripsText = p3TripsText,
           rewardText = p3RewardText,
           onTripsChange = { p3TripsText = it.filter(Char::isDigit) },
@@ -1379,23 +1421,27 @@ private fun PhasedBonusConfigDialog(
       }
     },
     confirmButton = {
-      Button(onClick = {
-        val startMin = parseMinuteOfDayOrDefault(startTimeText, current.startMinuteOfDay)
-        val endMin = parseMinuteOfDayOrDefault(endTimeText, current.endMinuteOfDay)
-        onSave(
-          PhasedBonusConfig(
-            active = isEnabled,
-            startMinuteOfDay = startMin,
-            endMinuteOfDay = endMin,
-            phase1Trips = (p1TripsText.toIntOrNull() ?: current.phase1Trips).coerceAtLeast(1),
-            phase1RewardMxn = (p1RewardText.toDoubleOrNull() ?: current.phase1RewardMxn).coerceAtLeast(0.0),
-            phase2Trips = p2TripsText.toIntOrNull() ?: current.phase2Trips,
-            phase2RewardMxn = p2RewardText.toDoubleOrNull() ?: current.phase2RewardMxn,
-            phase3Trips = p3TripsText.toIntOrNull() ?: current.phase3Trips,
-            phase3RewardMxn = p3RewardText.toDoubleOrNull() ?: current.phase3RewardMxn,
+      Button(
+        onClick = {
+          val startMin = parseMinuteOfDayOrDefault(startTimeText, current.startMinuteOfDay)
+          val endMin = parseMinuteOfDayOrDefault(endTimeText, current.endMinuteOfDay)
+          onSave(
+            PhasedBonusConfig(
+              active = isEnabled,
+              startMinuteOfDay = startMin,
+              endMinuteOfDay = endMin,
+              phase1Trips = (p1TripsText.toIntOrNull() ?: current.phase1Trips).coerceAtLeast(1),
+              phase1RewardMxn = (p1RewardText.toDoubleOrNull() ?: current.phase1RewardMxn).coerceAtLeast(0.0),
+              phase2Trips = p2TripsText.toIntOrNull() ?: current.phase2Trips,
+              phase2RewardMxn = p2RewardText.toDoubleOrNull() ?: current.phase2RewardMxn,
+              phase3Trips = p3TripsText.toIntOrNull() ?: current.phase3Trips,
+              phase3RewardMxn = p3RewardText.toDoubleOrNull() ?: current.phase3RewardMxn,
+              isIncrementalStages = isIncremental,
+            )
           )
-        )
-      }) {
+        },
+        modifier = Modifier.testTag("bonus_dialog_save_button"),
+      ) {
         Text("Guardar")
       }
     },

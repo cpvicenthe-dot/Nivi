@@ -26,6 +26,9 @@ abstract class NiviDatabase : RoomDatabase() {
     @Volatile
     private var INSTANCE: NiviDatabase? = null
 
+    @Volatile
+    private var instanceApp: Context? = null
+
     private val MIGRATION_1_2 = object : Migration(1, 2) {
       override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE trip_records ADD COLUMN tripStatus TEXT NOT NULL DEFAULT 'COMPLETADO'")
@@ -34,15 +37,29 @@ abstract class NiviDatabase : RoomDatabase() {
     }
 
     fun getInstance(context: Context): NiviDatabase {
-      return INSTANCE ?: synchronized(this) {
-        INSTANCE ?: Room.databaseBuilder(
-          context.applicationContext,
-          NiviDatabase::class.java,
-          "nivi_copiloto_v16.db",
-        )
-          .addMigrations(MIGRATION_1_2)
-          .build()
-          .also { INSTANCE = it }
+      val appCtx = context.applicationContext ?: context
+      val current = INSTANCE
+      if (current != null && instanceApp === appCtx) {
+        return current
+      }
+      return synchronized(this) {
+        val checked = INSTANCE
+        if (checked != null && instanceApp === appCtx) {
+          checked
+        } else {
+          runCatching { checked?.close() }
+          Room.databaseBuilder(
+            appCtx,
+            NiviDatabase::class.java,
+            "nivi_copiloto_v16.db",
+          )
+            .addMigrations(MIGRATION_1_2)
+            .build()
+            .also {
+              INSTANCE = it
+              instanceApp = appCtx
+            }
+        }
       }
     }
   }

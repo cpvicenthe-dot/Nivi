@@ -24,29 +24,31 @@ class BubbleActivityRobolectricTest {
     composeTestRule.onNodeWithTag("nav_tab_inicio").assertDoesNotExist()
     composeTestRule.onNodeWithTag("auto_context_indicator").assertExists()
 
-    // Ingresar 2 datos totales: 15 min totales -> 4 km totales -> evaluar
+    // Ingresar 2 datos: $80 -> 15 min totales -> evaluar
+    composeTestRule.onNodeWithTag("key_8").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("key_0").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("field_total_min").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("key_1").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("key_5").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("key_advance_button").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("key_4").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("key_advance_button").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("primary_eval_start_button").performScrollTo().performClick()
 
-    composeTestRule.onNodeWithTag("reflex_result_card").performScrollTo().assertExists()
-    composeTestRule.onNodeWithTag("pon_accepted_fare_bar").performScrollTo().assertExists()
-    composeTestRule.onNodeWithTag("accepted_fare_edit_toggle").performScrollTo().assertExists()
-    composeTestRule.onNodeWithTag("accept_offer_button").performScrollTo().assertExists()
+    composeTestRule.onNodeWithTag("reflex_result_card").assertExists()
     composeTestRule.onNodeWithTag("reject_offer_button").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("key_advance_button").performScrollTo().assertExists()
+    composeTestRule.onNodeWithTag("primary_eval_start_button").assertExists()
   }
 
   @Test
-  fun `bubble activity evaluates pon tu precio in two quick preset taps and resets`() {
-    composeTestRule.onNodeWithTag("quick_presets_row").performScrollTo().assertExists()
-    composeTestRule.onNodeWithTag("preset_chip_15").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("preset_chip_4").performScrollTo().performClick()
+  fun `bubble activity evaluates pon tu precio with card +25 percent and resets cleanly`() {
+    composeTestRule.onNodeWithTag("modality_pon_tu_precio").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("payment_tarjeta").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("field_total_min").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("key_1").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("key_5").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("primary_eval_start_button").performScrollTo().performClick()
 
-    composeTestRule.onNodeWithTag("reflex_result_card").performScrollTo().assertExists()
+    composeTestRule.onNodeWithTag("reflex_result_card").assertExists()
+    composeTestRule.onNodeWithTag("pon_accepted_fare_bar").assertExists()
     composeTestRule.onNodeWithTag("reject_offer_button").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("key_advance_button").performScrollTo().assertExists()
+    composeTestRule.onNodeWithTag("primary_eval_start_button").assertExists()
   }
 }

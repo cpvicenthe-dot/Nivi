@@ -1,14 +1,19 @@
 package com.example
 
+import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
+import com.example.ui.NiviRuntimeController
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +26,18 @@ class ExampleRobolectricTest {
 
   @get:Rule
   val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+  @org.junit.After
+  fun cleanupControllerState() {
+    val controller = NiviRuntimeController.getInstance(composeTestRule.activity.application)
+    controller.cancelActiveTrip()
+    controller.pauseShift(isAuto = false)
+    controller.setMiniHudActive(false)
+    controller.clearOfferDraft()
+    controller.selectManualZone(null)
+    controller.dismissFirstUseGuide(markCompleted = false)
+    controller.selectTab(com.example.domain.NiviTab.INICIO)
+  }
 
   @Test
   fun `read string from context`() {
@@ -50,18 +67,20 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("nav_tab_ofertas").performClick()
     composeTestRule.onNodeWithTag("ofertas_hud_frame").assertExists()
-    composeTestRule.onNodeWithTag("escalon_minima").assertExists()
-    composeTestRule.onNodeWithTag("escalon_estandar").assertExists()
-    composeTestRule.onNodeWithTag("escalon_pico").assertExists()
-    composeTestRule.onNodeWithTag("quick_reject_no_resp_button").performScrollTo().assertExists()
     composeTestRule.onNodeWithTag("auto_context_indicator").assertExists()
+    composeTestRule.onNodeWithTag("field_offered_fare").assertExists()
     composeTestRule.onNodeWithTag("field_total_min").assertExists()
-    composeTestRule.onNodeWithTag("field_total_km").assertExists()
-    composeTestRule.onNodeWithTag("long_pickup_toggle").assertExists()
-    composeTestRule.onNodeWithTag("field_pickup_min").assertDoesNotExist()
-    composeTestRule.onNodeWithTag("quick_presets_row").assertExists()
+    composeTestRule.onNodeWithTag("payment_efectivo").assertExists()
+    composeTestRule.onNodeWithTag("payment_tarjeta").assertExists()
+    composeTestRule.onNodeWithTag("modality_express").assertExists()
+    composeTestRule.onNodeWithTag("modality_pon_tu_precio").assertExists()
+    composeTestRule.onNodeWithTag("dest_nucleo").assertExists()
+    composeTestRule.onNodeWithTag("dest_periferia").assertExists()
+    composeTestRule.onNodeWithTag("dest_cdmx").assertExists()
+    composeTestRule.onNodeWithTag("primary_eval_start_button").assertExists()
+    composeTestRule.onNodeWithTag("quick_presets_row").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("field_total_km").assertDoesNotExist()
     composeTestRule.onNodeWithTag("context_base").assertDoesNotExist()
-    composeTestRule.onNodeWithTag("key_advance_button").assertExists()
 
     composeTestRule.onNodeWithTag("nav_tab_viajes").performClick()
     composeTestRule.onNodeWithTag("viajes_idle_directive_card").assertExists()
@@ -85,6 +104,46 @@ class ExampleRobolectricTest {
   }
 
   @Test
+  fun `contextual hud switches buttons across disconnected, online, and active trip states`() {
+    composeTestRule.runOnUiThread {
+      val controller = NiviRuntimeController.getInstance(composeTestRule.activity.application)
+      controller.cancelActiveTrip()
+      controller.pauseShift(isAuto = false)
+      controller.selectManualZone(null)
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("reserved_mic_fab").assertExists()
+    composeTestRule.onNodeWithTag("contextual_hud_bar").assertExists()
+    composeTestRule.onNodeWithTag("ctx_config_bonus_button").assertExists()
+    composeTestRule.onNodeWithTag("ctx_extra_income_button").assertExists()
+    composeTestRule.onNodeWithTag("ctx_eval_offer_button").assertDoesNotExist()
+
+    // Cambiar switch maestro a EN LÍNEA
+    composeTestRule.onNodeWithTag("master_online_switch").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("ctx_eval_offer_button").assertExists()
+    composeTestRule.onNodeWithTag("ctx_cold_cell_button").assertExists()
+    composeTestRule.onNodeWithTag("ctx_config_bonus_button").assertDoesNotExist()
+
+    // Ir a Ofertas desde el botón contextual y evaluar con 2 entradas ($80, 12 min) -> Iniciar Viaje
+    composeTestRule.onNodeWithTag("ctx_eval_offer_button").performClick()
+    composeTestRule.onNodeWithTag("key_8").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("key_0").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("field_total_min").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("key_1").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("key_2").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("primary_eval_start_button").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("reflex_result_card").assertExists()
+
+    // Morph a INICIAR VIAJE -> inicia viaje y cambia botonera contextual a EN VIAJE
+    composeTestRule.onNodeWithTag("primary_eval_start_button").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("ctx_recta_final_button").assertExists()
+    composeTestRule.onNodeWithTag("ctx_trip_cancelled_button").assertExists()
+    composeTestRule.onNodeWithTag("ctx_eval_offer_button").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("ctx_extra_income_button").assertDoesNotExist()
+  }
+
+  @Test
   fun `mini hud bubble mode opens inline tactile evaluator and exits cleanly`() {
     composeTestRule.onNodeWithTag("toggle_mini_hud_button").performClick()
     composeTestRule.onNodeWithTag("mini_hud_single_line_pill").assertExists()
@@ -94,7 +153,7 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("launch_system_bubble_button").assertExists()
     composeTestRule.onNodeWithTag("mini_hud_toggle_evaluator_button").performClick()
     composeTestRule.onNodeWithTag("auto_context_indicator").assertExists()
-    composeTestRule.onNodeWithTag("key_advance_button").assertExists()
+    composeTestRule.onNodeWithTag("primary_eval_start_button").assertExists()
     composeTestRule.onNodeWithTag("mini_hud_toggle_evaluator_button").performClick()
     composeTestRule.onNodeWithTag("exit_mini_hud_button").performClick()
     composeTestRule.onNodeWithTag("nav_tab_inicio").assertExists()
@@ -105,8 +164,8 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("nav_tab_inicio").performClick()
     composeTestRule.onNodeWithTag("inicio_list").performScrollToNode(hasTestTag("first_use_welcome_card"))
     composeTestRule.onNodeWithTag("first_use_welcome_card").assertExists()
-    composeTestRule.onNodeWithTag("welcome_step_chip_2").performClick()
-    composeTestRule.onNodeWithTag("open_full_guide_button").performClick()
+    composeTestRule.onNodeWithTag("welcome_step_chip_2").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("open_full_guide_button").performScrollTo().performClick()
 
     composeTestRule.onNodeWithTag("first_use_guide_dialog").assertExists()
     composeTestRule.onNodeWithTag("guide_jump_tab_button").performScrollTo().performClick()

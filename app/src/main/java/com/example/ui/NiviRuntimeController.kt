@@ -30,6 +30,7 @@ import com.example.domain.PaymentMethod
 import com.example.domain.PhasedBonusConfig
 import com.example.domain.PredictiveStateDirective
 import com.example.domain.ProfitTier
+import com.example.domain.QuickDestinationTarget
 import com.example.domain.QueuedTripDraft
 import com.example.domain.ShiftRuntimeState
 import com.example.domain.ShiftStatus
@@ -804,6 +805,137 @@ class NiviRuntimeController private constructor(private val app: Application) {
     val updated = _shift.value.copy(bonusConfig = config)
     _shift.value = updated
     prefs.saveShiftState(updated)
+    runSurveillanceCheck(force = true)
+  }
+
+  fun toggleMasterOnlineSwitch() {
+    when (_shift.value.status) {
+      ShiftStatus.CONECTADO -> pauseShift(isAuto = false)
+      ShiftStatus.SIN_INICIAR -> startShiftAndConnect()
+      ShiftStatus.PAUSADO,
+      ShiftStatus.FINALIZADO -> resumeShift()
+    }
+  }
+
+  fun togglePeripheryReturnLock() {
+    val s = _shift.value
+    val nextLock = !s.isPeripheryReturnLockActive
+    val updated = s.copy(isPeripheryReturnLockActive = nextLock)
+    _shift.value = updated
+    prefs.saveShiftState(updated)
+    if (_evaluation.value != null) {
+      reevaluateOffer()
+    }
+    speaker.speak(
+      if (nextLock) {
+        "Retorno al núcleo activado. Solo viajes hacia Chalco, Valle o Ixtapaluca."
+      } else {
+        "Retorno al núcleo desactivado."
+      }
+    )
+    runSurveillanceCheck(force = true)
+  }
+
+  fun triggerColdCellAction() {
+    val now = System.currentTimeMillis()
+    val s = _shift.value
+    val geo = ChalcoGeography.resolveLocation(s.lastGpsLat, s.lastGpsLon, _manualCellId.value)
+    val nav = ChalcoGeography.navigationHintToNucleo(s.lastGpsLat, s.lastGpsLon, geo.cell)
+    val idleMin = if (s.idleStartMs > 0L) ((now - s.idleStartMs) / 60_000L).toInt() else 6
+    val suggestCleanCut = idleMin >= 8 || geo.cell.zoneType != com.example.domain.ZoneType.NUCLEO
+    val targetAxisName = if (geo.cell.zoneType == com.example.domain.ZoneType.NUCLEO) {
+      if (geo.cell.id == "nucleo_centro_chalco") "Avenida Cuauhtémoc y La Bomba" else "Centro Chalco y Mercado Acapol"
+    } else {
+      nav.targetAnchor
+    }
+    val targetDistKm = if (geo.cell.zoneType == com.example.domain.ZoneType.NUCLEO) 0.8 else nav.distanceKm.coerceAtLeast(0.8)
+
+    val title = if (suggestCleanCut) {
+      "🧊 CELDA FRÍA (${idleMin}m) · CORTE LIMPIO"
+    } else {
+      "🧊 CELDA FRÍA (${idleMin}m) · ROTAR 800m"
+    }
+    val actionLine = if (suggestCleanCut) {
+      "Aplica Corte Limpio: desconéctate 2 min y reconecta hacia $targetAxisName."
+    } else {
+      "Desplázate 800 m sin acelerar rumbo a $targetAxisName para activar demanda."
+    }
+    val voiceLine = if (suggestCleanCut) {
+      "Celda fría. Haz corte limpio, desconecta dos minutos y reconecta rumbo a $targetAxisName."
+    } else {
+      "Celda fría. Desplázate ochocientos metros hacia $targetAxisName."
+    }
+
+    val alert = SurveillanceAlert(
+      id = "cold_manual_$now",
+      tag = com.example.domain.CertaintyTag.RESPALDADA,
+      title = title,
+      message = actionLine,
+      voicePhrase = voiceLine,
+      recommendedContext = TariffClockAndSurveillanceEngine.suggestedContextFor(now, geo),
+      fingerprint = "COLD_MANUAL:${geo.cell.id}:$now",
+      timestampMs = now,
+      actionWhatToDo = actionLine,
+      whereToGo = "$targetAxisName (${"%.1f".format(targetDistKm)} km)",
+    )
+    _surveillanceAlert.value = alert
+    _alertFeed.value = (listOf(alert) + _alertFeed.value).take(6)
+    _idleDirective.value = IdleGuidanceDirective(
+      actionWhatToDo = actionLine,
+      whereToGo = "$targetAxisName (${"%.1f".format(targetDistKm)} km)",
+      shortPillLabel = if (suggestCleanCut) "🧊 CORTE 2m" else "🧊 MOVER 800m",
+      voiceSummary = voiceLine,
+      fingerprint = "COLD_MANUAL:${geo.cell.id}:$now",
+      whatToExpect = "Rebote rápido esperado al entrar al nodo.",
+      certaintyTag = com.example.domain.CertaintyTag.RESPALDADA,
+    )
+    speaker.speak(voiceLine)
+  }
+
+  fun triggerRectaFinalAction() {
+    val now = System.currentTimeMillis()
+    val s = _shift.value
+    val nextStreak = (s.cleanStreakCount + 1).coerceAtMost(3)
+    val updated = s.copy(cleanStreakCount = nextStreak, lastActivityOrMoveMs = now)
+    _shift.value = updated
+    prefs.saveShiftState(updated)
+
+    val geo = ChalcoGeography.resolveLocation(s.lastGpsLat, s.lastGpsLon, _manualCellId.value)
+    val block = TariffClockAndSurveillanceEngine.currentBlock(now)
+    val radar = HistorialIngestionAndDeadTimeEngine.lookupRadarInsight(
+      calibratedMemory = _calibratedMemory.value,
+      geoMatch = geo,
+      blockId = block.id,
+    )
+    val radarMsg = "${radar.zoneName}: ${radar.classification.label}"
+    val voiceLine = "Recta final activada. Racha limpia $nextStreak de tres. Radar encadenado en ${radar.zoneName}: ${radar.classification.label}."
+
+    val alert = SurveillanceAlert(
+      id = "recta_final_$now",
+      tag = radar.certaintyTag,
+      title = "🏁 RECTA FINAL (-4 min) · Racha $nextStreak/3",
+      message = "Cola Encadenada activa · Destino $radarMsg",
+      voicePhrase = voiceLine,
+      recommendedContext = block.suggestedContext,
+      fingerprint = "RECTA_FINAL:$nextStreak:$now",
+      timestampMs = now,
+      actionWhatToDo = "Evalúa oferta encadenada antes de finalizar ($nextStreak/3 racha limpia).",
+      whereToGo = radar.zoneName,
+    )
+    _surveillanceAlert.value = alert
+    _alertFeed.value = (listOf(alert) + _alertFeed.value).take(6)
+    speaker.speak(voiceLine)
+  }
+
+  fun cancelActiveTripAndResetStreak(noResponsibility: Boolean = false) {
+    val s = _shift.value
+    val resetShift = s.copy(
+      cleanStreakCount = 0,
+      streakResetCount = s.streakResetCount + 1,
+    )
+    _shift.value = resetShift
+    prefs.saveShiftState(resetShift)
+    cancelActiveTrip(noResponsibility = noResponsibility)
   }
 
   private fun runSurveillanceCheck(
@@ -974,6 +1106,12 @@ class NiviRuntimeController private constructor(private val app: Application) {
     if (_evaluation.value != null) reevaluateOffer()
   }
 
+  fun setOfferDestinationTarget(target: QuickDestinationTarget) {
+    touchActivity()
+    _offerDraft.value = _offerDraft.value.copy(destinationTarget = target)
+    if (_evaluation.value != null) reevaluateOffer()
+  }
+
   fun setOfferContext(context: TariffContext) {
     touchActivity()
     _offerDraft.value = _offerDraft.value.copy(context = context, isManualContextOverride = true)
@@ -1036,14 +1174,14 @@ class NiviRuntimeController private constructor(private val app: Application) {
     touchActivity()
     val d = _offerDraft.value
     when (d.activeFieldIndex) {
-      0 -> _offerDraft.value = d.copy(activeFieldIndex = 1)
-      1 -> {
-        if (d.modality.requiresFareInput || d.offeredFareText.isNotBlank()) {
-          _offerDraft.value = d.copy(activeFieldIndex = 2)
-        } else {
+      0 -> {
+        if (d.minTotal > 0.0) {
           triggerEvaluation()
+        } else {
+          _offerDraft.value = d.copy(activeFieldIndex = 1)
         }
       }
+      1 -> triggerEvaluation()
       else -> triggerEvaluation()
     }
   }
@@ -1093,33 +1231,26 @@ class NiviRuntimeController private constructor(private val app: Application) {
       val current = _offerDraft.value
       if (_evaluation.value == null &&
         current.activeFieldIndex == fieldIdx &&
-        fieldText(current, fieldIdx) == text
+        fieldText(current, fieldIdx) == text &&
+        fieldIdx == 0 &&
+        current.minTotal <= 0.0
       ) {
-        onKeypadAdvance()
+        _offerDraft.value = current.copy(activeFieldIndex = 1)
       }
     }
   }
 
   private fun computeAutoAdvanceDelayMs(fieldIdx: Int, text: String): Long? {
+    if (fieldIdx != 0) return null
     if (text.isEmpty() || text.endsWith(".")) return null
     val numeric = text.toDoubleOrNull() ?: return null
     if (numeric <= 0.0) return null
 
-    return when (fieldIdx) {
-      0 -> when { // MIN TOTALES
-        text.length >= 2 -> 320L
-        else -> 850L
-      }
-      1 -> when { // KM TOTALES
-        Regex("""^\d+\.\d+$""").matches(text) -> 320L
-        else -> 850L
-      }
-      else -> when { // TARIFA $
-        Regex("""^\d+\.\d{2}$""").matches(text) -> 320L
-        numeric >= 100.0 && !text.contains(".") -> 550L
-        numeric >= 15.0 -> 950L
-        else -> null
-      }
+    return when {
+      Regex("""^\d+\.\d{2}$""").matches(text) -> 450L
+      numeric >= 100.0 && !text.contains(".") -> 650L
+      numeric >= 22.0 -> 1100L
+      else -> null
     }
   }
 
@@ -1135,18 +1266,23 @@ class NiviRuntimeController private constructor(private val app: Application) {
 
   fun clearOfferDraft() {
     cancelAutoAdvance()
+    val prev = _offerDraft.value
     val autoContext = TariffClockAndSurveillanceEngine.suggestedContextFor(
       System.currentTimeMillis(),
       ChalcoGeography.resolveLocation(_shift.value.lastGpsLat, _shift.value.lastGpsLon, _manualCellId.value),
     )
-    _offerDraft.value = OfferDraft(context = autoContext)
+    _offerDraft.value = OfferDraft(
+      modality = prev.modality,
+      paymentMethod = prev.paymentMethod,
+      context = autoContext,
+    )
     _evaluation.value = null
   }
 
   private fun triggerEvaluation(speakResult: Boolean = true) {
     val now = System.currentTimeMillis()
     val rawDraft = _offerDraft.value
-    if (rawDraft.minTotal <= 0.0 || rawDraft.kmTotal <= 0.0) return
+    if (rawDraft.minTotal <= 0.0) return
     if (rawDraft.modality.requiresFareInput && rawDraft.offeredFare <= 0.0) return
 
     val geo = ChalcoGeography.resolveLocation(_shift.value.lastGpsLat, _shift.value.lastGpsLon, _manualCellId.value)
@@ -1174,6 +1310,7 @@ class NiviRuntimeController private constructor(private val app: Application) {
       historicalTimeFactor = calibration.appliedFactor,
       historicalSampleCount = calibration.sampleCount,
       bonusStatus = bonusStatus,
+      isPeripheryReturnLockActive = _shift.value.isPeripheryReturnLockActive,
     )
     _evaluation.value = result
     if (speakResult) {
@@ -1181,7 +1318,16 @@ class NiviRuntimeController private constructor(private val app: Application) {
     }
   }
 
-  fun acceptEvaluatedOffer(navigateToTripsTab: Boolean = true) {
+  fun startTripFromQuickEvaluation() {
+    acceptEvaluatedOffer(navigateToTripsTab = false, startDirectlyInViaje = true)
+    _isMiniHudEvaluatorOpen.value = false
+    _isOverlayEvaluatorExpanded.value = false
+  }
+
+  fun acceptEvaluatedOffer(
+    navigateToTripsTab: Boolean = true,
+    startDirectlyInViaje: Boolean = false,
+  ) {
     val eval = _evaluation.value ?: return
     val d = _offerDraft.value
     val now = System.currentTimeMillis()
@@ -1189,6 +1335,8 @@ class NiviRuntimeController private constructor(private val app: Application) {
 
     if (_shift.value.status == ShiftStatus.SIN_INICIAR) {
       startShiftAndConnect()
+    } else if (_shift.value.status == ShiftStatus.PAUSADO || _shift.value.status == ShiftStatus.FINALIZADO) {
+      resumeShift()
     }
 
     val existingActive = _activeTrip.value
@@ -1226,6 +1374,7 @@ class NiviRuntimeController private constructor(private val app: Application) {
     }
 
     if (existingActive == null) {
+      val initialStage = if (startDirectlyInViaje) TripStage.EN_VIAJE else TripStage.RUMBO_RECOGER
       val newTrip = ActiveTripState(
         tripId = "trip_$now",
         modality = d.modality,
@@ -1239,9 +1388,11 @@ class NiviRuntimeController private constructor(private val app: Application) {
         retentionOwn = eval.retentionOwn,
         crossTaxAdjustment = eval.crossTaxAdjustment,
         netLiquidFare = eval.netLiquidFare,
-        stage = TripStage.RUMBO_RECOGER,
+        stage = initialStage,
         serviceStartMs = now,
         pickupStageStartMs = now,
+        waitStageStartMs = if (startDirectlyInViaje) now else 0L,
+        tripStageStartMs = if (startDirectlyInViaje) now else 0L,
       )
       _activeTrip.value = newTrip
       prefs.saveActiveTrip(newTrip)
@@ -1252,7 +1403,7 @@ class NiviRuntimeController private constructor(private val app: Application) {
       prefs.saveShiftState(s)
 
       if (navigateToTripsTab) _currentTab.value = NiviTab.VIAJES
-      speaker.speak("Viaje iniciado. Rumbo a recoger.")
+      speaker.speak(if (startDirectlyInViaje) "En viaje." else "Viaje iniciado. Rumbo a recoger.")
     } else {
       val queued = QueuedTripDraft(
         id = "queue_$now",
@@ -1486,7 +1637,13 @@ class NiviRuntimeController private constructor(private val app: Application) {
     } else {
       _activeTrip.value = null
       prefs.saveActiveTrip(null)
-      val s = _shift.value.copy(idleStartMs = now, idleNotifiedStep = 0, lastActivityOrMoveMs = now)
+      val nextCleanStreak = (_shift.value.cleanStreakCount + 1).coerceAtMost(3)
+      val s = _shift.value.copy(
+        idleStartMs = now,
+        idleNotifiedStep = 0,
+        lastActivityOrMoveMs = now,
+        cleanStreakCount = nextCleanStreak,
+      )
       _shift.value = s
       prefs.saveShiftState(s)
 
@@ -1860,15 +2017,15 @@ class NiviRuntimeController private constructor(private val app: Application) {
   }
 
   private fun fieldText(d: OfferDraft, idx: Int): String = when (idx) {
-    0 -> d.totalMinText
-    1 -> d.totalKmText
-    else -> d.offeredFareText
+    0 -> d.offeredFareText
+    1 -> d.totalMinText
+    else -> d.totalKmText
   }
 
   private fun updateFieldText(d: OfferDraft, idx: Int, value: String): OfferDraft = when (idx) {
-    0 -> d.copy(totalMinText = value)
-    1 -> d.copy(totalKmText = value)
-    else -> d.copy(offeredFareText = value)
+    0 -> d.copy(offeredFareText = value)
+    1 -> d.copy(totalMinText = value)
+    else -> d.copy(totalKmText = value)
   }
 
   private fun destroy() {

@@ -11,6 +11,7 @@ import com.example.domain.OfferVerdict
 import com.example.domain.OperationalEngineState
 import com.example.domain.PaymentMethod
 import com.example.domain.PhasedBonusConfig
+import com.example.domain.QuickDestinationTarget
 import com.example.domain.ShiftRuntimeState
 import com.example.domain.ShiftStatus
 import com.example.domain.TariffContext
@@ -54,7 +55,7 @@ class NiviEngineUnitTest {
     )
     assertEquals(15.0, eval.minTotal, 0.01)
     assertEquals(5.2, eval.kmTotal, 0.01)
-    val expectedCounter = ceil(eval.targetCashFare / 0.899)
+    val expectedCounter = ceil(eval.targetCashFare * 1.25)
     assertEquals(expectedCounter, eval.suggestedCounterFare, 0.01)
     assertEquals(eval.suggestedCounterFare * 0.899, eval.netLiquidFare, 0.01)
     assertEquals(OfferVerdict.AMBAR, eval.verdict)
@@ -125,9 +126,10 @@ class NiviEngineUnitTest {
     assertEquals("madrugada_inversa", TariffClockAndSurveillanceEngine.currentBlock(timeAt(5, 30)).id)
     assertEquals("pico_matutino", TariffClockAndSurveillanceEngine.currentBlock(timeAt(7, 45)).id)
     assertEquals("valle_matutino", TariffClockAndSurveillanceEngine.currentBlock(timeAt(11, 0)).id)
-    assertEquals("pico_vespertino", TariffClockAndSurveillanceEngine.currentBlock(timeAt(13, 0)).id)
-    assertEquals("ventana_valle", TariffClockAndSurveillanceEngine.currentBlock(timeAt(15, 30)).id)
-    assertEquals("pico_nocturno", TariffClockAndSurveillanceEngine.currentBlock(timeAt(19, 0)).id)
+    assertEquals("pico_escolar_comida", TariffClockAndSurveillanceEngine.currentBlock(timeAt(14, 30)).id)
+    assertEquals("pico_vespertino", TariffClockAndSurveillanceEngine.currentBlock(timeAt(19, 0)).id)
+    assertEquals("noche_cierre_turno", TariffClockAndSurveillanceEngine.currentBlock(timeAt(22, 30)).id)
+    assertEquals("noche_cierre_turno", TariffClockAndSurveillanceEngine.currentBlock(timeAt(2, 0)).id)
   }
 
   @Test
@@ -266,39 +268,39 @@ class NiviEngineUnitTest {
     val corrIxt = CALIBRACION_HISTORICA_VICENTE.matchCorridor("borde_santa_barbara")
     assertEquals("corr_ixtapaluca", corrIxt?.id)
 
-    // 10:10 hrs -> faltan 5 min para Valle Matutino (10:15) -> alerta anticipada -10 min y candado periferia
-    val at1010 = Calendar.getInstance().apply {
-      set(Calendar.HOUR_OF_DAY, 10)
-      set(Calendar.MINUTE, 10)
+    // 09:55 hrs -> faltan 5 min para Valle Matutino (10:00) -> alerta anticipada -10 min
+    val at0955 = Calendar.getInstance().apply {
+      set(Calendar.HOUR_OF_DAY, 9)
+      set(Calendar.MINUTE, 55)
       set(Calendar.SECOND, 0)
     }.timeInMillis
     val geoNucleo = ChalcoGeography.resolveLocation(19.2647, -98.8975)
     val connected = ShiftRuntimeState(
       dateKey = "2026-12-29",
       status = ShiftStatus.CONECTADO,
-      shiftStartMs = at1010 - 60 * 60_000L,
-      connectedSegmentStartMs = at1010 - 60 * 60_000L,
-      lastActivityOrMoveMs = at1010,
-      idleStartMs = at1010,
+      shiftStartMs = at0955 - 60 * 60_000L,
+      connectedSegmentStartMs = at0955 - 60 * 60_000L,
+      lastActivityOrMoveMs = at0955,
+      idleStartMs = at0955,
     )
-    val clockRes = TariffClockAndSurveillanceEngine.evaluateCycle(at1010, connected, null, geoNucleo, 400.0)
+    val clockRes = TariffClockAndSurveillanceEngine.evaluateCycle(at0955, connected, null, geoNucleo, 400.0)
     assertTrue(clockRes.primaryAlert?.fingerprint?.startsWith("CLOCK_10M:") == true)
     assertTrue(clockRes.primaryAlert?.title?.contains("Valle Matutino") == true)
 
-    // 15:30 hrs (Ventana Valle) en Corredor Ixtapaluca -> autoContext FORANEA
-    val at1530 = Calendar.getInstance().apply {
-      set(Calendar.HOUR_OF_DAY, 15)
+    // 11:30 hrs (Valle Matutino) en Corredor Ixtapaluca -> autoContext FORANEA
+    val at1130 = Calendar.getInstance().apply {
+      set(Calendar.HOUR_OF_DAY, 11)
       set(Calendar.MINUTE, 30)
       set(Calendar.SECOND, 0)
     }.timeInMillis
     val geoSantaBarbara = ChalcoGeography.resolveLocation(19.3075, -98.8935)
-    assertEquals(TariffContext.FORANEA, TariffClockAndSurveillanceEngine.suggestedContextFor(at1530, geoSantaBarbara))
-    val connectedAt1530 = connected.copy(
-      connectedSegmentStartMs = at1530 - 30 * 60_000L,
-      lastActivityOrMoveMs = at1530,
-      idleStartMs = at1530,
+    assertEquals(TariffContext.FORANEA, TariffClockAndSurveillanceEngine.suggestedContextFor(at1130, geoSantaBarbara))
+    val connectedAt1130 = connected.copy(
+      connectedSegmentStartMs = at1130 - 30 * 60_000L,
+      lastActivityOrMoveMs = at1130,
+      idleStartMs = at1130,
     )
-    val valleyRes = TariffClockAndSurveillanceEngine.evaluateCycle(at1530, connectedAt1530, null, geoSantaBarbara, 600.0)
+    val valleyRes = TariffClockAndSurveillanceEngine.evaluateCycle(at1130, connectedAt1130, null, geoSantaBarbara, 600.0)
     assertTrue(valleyRes.primaryAlert?.message?.contains("FORÁNEA") == true)
   }
 
@@ -493,7 +495,7 @@ class NiviEngineUnitTest {
     )
     assertNotNull(resDiscNucleo.idleDirective)
     assertTrue(resDiscNucleo.idleDirective!!.actionWhatToDo.isNotBlank())
-    assertTrue(resDiscNucleo.idleDirective!!.whereToGo.contains("Soriana") || resDiscNucleo.idleDirective!!.whereToGo.contains("Casco"))
+    assertTrue(resDiscNucleo.idleDirective!!.whereToGo.contains("Centro Chalco") || resDiscNucleo.idleDirective!!.whereToGo.contains("Mercado Acapol"))
 
     val pausedNucleo = disconnectedNucleo.copy(status = ShiftStatus.PAUSADO)
     val resPaused = TariffClockAndSurveillanceEngine.evaluateCycle(atHour(15), pausedNucleo, null, geoNucleo, 300.0)
@@ -526,13 +528,13 @@ class NiviEngineUnitTest {
     val resStay = TariffClockAndSurveillanceEngine.evaluateCycle(tNow, connNucleoStay, null, geoNucleo, 400.0)
     assertNotNull(resStay.idleDirective)
     assertTrue(resStay.idleDirective!!.shortPillLabel.contains("QUÉDATE"))
-    assertTrue(resStay.idleDirective!!.whereToGo.contains("Triángulo 1"))
+    assertTrue(resStay.idleDirective!!.whereToGo.contains("Centro Chalco") || resStay.idleDirective!!.whereToGo.contains("Mercado Acapol"))
 
     val connNucleoRotate = connNucleoStay.copy(idleStartMs = tNow - 7 * 60_000L, lastActivityOrMoveMs = tNow - 2 * 60_000L)
     val resRotate = TariffClockAndSurveillanceEngine.evaluateCycle(tNow, connNucleoRotate, null, geoNucleo, 400.0)
     assertNotNull(resRotate.idleDirective)
     assertTrue(resRotate.idleDirective!!.shortPillLabel.contains("ROTAR"))
-    assertTrue(resRotate.idleDirective!!.whereToGo.contains("Walmart"))
+    assertTrue(resRotate.idleDirective!!.whereToGo.contains("La Bomba") || resRotate.idleDirective!!.whereToGo.contains("Cuauhtémoc"))
 
     // CONECTADO en Zona Fría: < 8 min vs >= 8 min -> retorno dirigido con distancia y ancla
     val connFriaWait = connNucleoStay.copy(
@@ -543,7 +545,7 @@ class NiviEngineUnitTest {
     val resFriaWait = TariffClockAndSurveillanceEngine.evaluateCycle(tNow, connFriaWait, null, geoFriaIxt, 400.0)
     assertNotNull(resFriaWait.idleDirective)
     assertTrue(resFriaWait.idleDirective!!.actionWhatToDo.contains("8 min"))
-    assertTrue(resFriaWait.idleDirective!!.whereToGo.contains("Walmart"))
+    assertTrue(resFriaWait.idleDirective!!.whereToGo.contains("km"))
 
     val connFria8m = connFriaWait.copy(idleStartMs = tNow - 8 * 60_000L, lastActivityOrMoveMs = tNow - 8 * 60_000L)
     val resFria8m = TariffClockAndSurveillanceEngine.evaluateCycle(tNow, connFria8m, null, geoFriaIxt, 400.0)
@@ -808,8 +810,8 @@ class NiviEngineUnitTest {
     )
     assertEquals(OperationalEngineState.DESCONECTADO, st1.state)
     assertTrue(st1.whatToDo.contains("1/3"))
-    assertTrue(st1.whereToGo.contains("Casco de San Juan") || st1.whereToGo.contains("Mercado Acapol"))
-    assertTrue(st1.whatToExpect.contains("MXN"))
+    assertTrue(st1.whereToGo.contains("Centro Chalco") || st1.whereToGo.contains("Mercado Acapol"))
+    assertTrue(st1.whatToExpect.contains("tarjeta", ignoreCase = true) || st1.whatToExpect.contains("demanda", ignoreCase = true))
     assertTrue(st1.spokenGuidance.contains("desconectado", ignoreCase = true))
 
     // 2. EN_LINEA_RADAR (< 6 min vs >= 6 min -> 800 m)
@@ -942,13 +944,100 @@ class NiviEngineUnitTest {
   }
 
   @Test
-  fun ttsSanitizer_removesCertaintyBracketsAndCapsToTwoSentences() {
-    val raw = "[RESPALDADA] 🟢 ACEPTA: $72 en 12 min ($360/h). Piso $1.67/min asegurado. Tercera oración extra que no debe leerse."
+  fun ttsSanitizer_removesAllSlashesBracketsAndCapsToTwoSentences() {
+    val raw = "[RESPALDADA] 🟢 ACEPTA: $72 en 12 min ($360/h). Centro/Portal 10/1/1 $1.67/min 3/3. Tercera oración extra que no debe leerse."
     val clean = NiviVoiceSpeaker.sanitizeForSpeech(raw)
+    assertFalse(clean.contains("/"))
+    assertFalse(clean.contains("\\"))
     assertFalse(clean.contains("["))
     assertFalse(clean.contains("RESPALDADA"))
     assertFalse(clean.contains("Tercera oración"))
     assertTrue(clean.contains("360 pesos por hora"))
     assertTrue(clean.contains("1.67 pesos por minuto"))
+    assertTrue(clean.contains("10, 1 y 1"))
+    assertTrue(clean.contains("3 de 3"))
+  }
+
+  @Test
+  fun incrementalPhasedBonus_10_1_1_proratesBonusAndWarnsOnLongTrips() {
+    val at1800 = Calendar.getInstance().apply {
+      set(Calendar.HOUR_OF_DAY, 18)
+      set(Calendar.MINUTE, 0)
+      set(Calendar.SECOND, 0)
+    }.timeInMillis
+    val config = PhasedBonusConfig(
+      active = true,
+      isIncrementalStages = true,
+      startMinuteOfDay = 17 * 60,
+      endMinuteOfDay = 21 * 60, // quedan 3 horas = 180 min
+      phase1Trips = 10,
+      phase1RewardMxn = 80.0,
+      phase2Trips = 1,
+      phase2RewardMxn = 90.0,
+      phase3Trips = 1,
+      phase3RewardMxn = 70.0,
+    )
+    // 10 + 1 + 1 = 12 viajes totales; $80 + $90 + $70 = $240 MXN acumulados
+    val phases = config.enabledPhases()
+    assertEquals(10, phases[0].targetTrips)
+    assertEquals(11, phases[1].targetTrips)
+    assertEquals(12, phases[2].targetTrips)
+    assertEquals(80.0, phases[0].rewardMxn, 0.01)
+    assertEquals(170.0, phases[1].rewardMxn, 0.01)
+    assertEquals(240.0, phases[2].rewardMxn, 0.01)
+
+    // Con 6 viajes completados -> fase 1 aún no liberada, faltan 6 viajes y $240 MXN ($40/viaje, 2.0 v/h)
+    val status6 = config.evaluate(completedTrips = 6, nowMs = at1800)
+    assertEquals(6, status6.remainingTotalTrips)
+    assertEquals(240.0, status6.remainingTotalBonusMxn, 0.01)
+    assertEquals(40.0, status6.avgBonusPerRemainingTripMxn, 0.01)
+    assertEquals(2.0, status6.mandatoryPaceTripsPerHour, 0.01)
+
+    // Con 10 viajes completados (Fase 1 de $80 ganada) -> faltan 2 viajes y $160 MXN ($80/viaje)
+    val status = config.evaluate(completedTrips = 10, nowMs = at1800)
+    assertEquals(2, status.remainingTotalTrips)
+    assertEquals(160.0, status.remainingTotalBonusMxn, 0.01)
+    assertEquals(80.0, status.avgBonusPerRemainingTripMxn, 0.01)
+    assertEquals(2.0 / 3.0, status.mandatoryPaceTripsPerHour, 0.01)
+
+    // Viaje largo de 35 min supera presupuesto de 30 min por viaje (status6: 2.0 v/h) -> alerta de voz exacta de ritmo de bono
+    val longTrip = OfferEvaluator.evaluate(
+      draft = OfferDraft(
+        modality = Modality.EXPRESS,
+        paymentMethod = PaymentMethod.EFECTIVO,
+        context = TariffContext.BASE,
+        totalMinText = "35",
+        offeredFareText = "120",
+      ),
+      currentZoneType = ZoneType.NUCLEO,
+      currentHourlyRate = 200.0,
+      activeTrip = null,
+      nowMs = at1800,
+      bonusStatus = status6,
+    )
+    assertEquals(OfferVerdict.ROJO, longTrip.verdict)
+    assertEquals("RECHAZA O CONTRAOFERTA: Viaje largo rompe ritmo de bono.", longTrip.voicePhrase)
+  }
+
+  @Test
+  fun peripheryReturnLock_rejectsNonNucleusTargets() {
+    val draft = OfferDraft(
+      modality = Modality.EXPRESS,
+      paymentMethod = PaymentMethod.EFECTIVO,
+      context = TariffContext.BASE,
+      totalMinText = "15",
+      offeredFareText = "95",
+      destinationTarget = QuickDestinationTarget.PERIFERIA,
+    )
+    val evalLocked = OfferEvaluator.evaluate(
+      draft = draft,
+      currentZoneType = ZoneType.FRIA_BORDE,
+      currentHourlyRate = 200.0,
+      activeTrip = null,
+      nowMs = 1_700_000_000_000L,
+      isPeripheryReturnLockActive = true,
+    )
+    assertEquals(OfferVerdict.ROJO, evalLocked.verdict)
+    assertTrue(evalLocked.headline.contains("Candado Retorno al Núcleo"))
   }
 }

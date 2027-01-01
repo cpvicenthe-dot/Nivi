@@ -52,14 +52,17 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.MicNone
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,16 +71,23 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +96,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -95,11 +106,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.domain.CertaintyTag
+import com.example.domain.ExtraIncomeType
 import com.example.domain.NiviConstants
 import com.example.domain.NiviTab
 import com.example.domain.ShiftStatus
 import com.example.domain.TripCompletionStatus
 import com.example.domain.TripStage
+import com.example.domain.ZoneType
 import com.example.engine.NiviBubbleManager
 import com.example.ui.NiviMainUiState
 import com.example.ui.NiviViewModel
@@ -108,6 +121,7 @@ import com.example.ui.components.NiviFormatters
 import com.example.ui.screens.GestionScreen
 import com.example.ui.screens.InicioScreen
 import com.example.ui.screens.OfertasScreen
+import com.example.ui.screens.PhasedBonusConfigDialog
 import com.example.ui.screens.ViajesScreen
 import com.example.ui.theme.LocalNiviColors
 import com.example.ui.theme.MyApplicationTheme
@@ -173,7 +187,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
-      val vm: NiviViewModel = viewModel()
+      val vm: NiviViewModel = viewModel(factory = NiviViewModel.factory(application))
       val state by vm.uiState.collectAsStateWithLifecycle()
       val todayTrips by vm.todayTrips.collectAsStateWithLifecycle()
       val todayOffers by vm.todayOffers.collectAsStateWithLifecycle()
@@ -379,6 +393,10 @@ class MainActivity : ComponentActivity() {
       }
 
       MyApplicationTheme(darkTheme = state.isDarkMode) {
+        var showQuickBonusDialog by remember { mutableStateOf(false) }
+        var showQuickExpenseDialog by remember { mutableStateOf(false) }
+        val snackbarHostState = remember { SnackbarHostState() }
+
         if (state.isMiniHudMode) {
           MiniHudShell(
             state = state,
@@ -407,33 +425,33 @@ class MainActivity : ComponentActivity() {
                 state = state,
                 onSelectModality = vm::setOfferModality,
                 onSelectPayment = vm::setOfferPaymentMethod,
-                onToggleNoResponsibility = vm::toggleNoResponsibility,
+                onSelectDestinationTarget = vm::setOfferDestinationTarget,
                 onSelectField = vm::selectOfferField,
                 onDigit = vm::onKeypadDigit,
                 onBackspace = vm::onKeypadBackspace,
-                onAdvance = vm::onKeypadAdvance,
+                onEvaluateAction = vm::onKeypadAdvance,
+                onStartTripFromEval = vm::startTripFromQuickEvaluation,
                 onClearDraft = vm::clearOfferDraft,
-                onAcceptOffer = {
-                  vm.acceptEvaluatedOffer()
-                  vm.toggleMiniHudEvaluator()
-                },
                 onRejectOffer = vm::rejectEvaluatedOffer,
                 onEditOffer = vm::editOfferData,
-                onReevaluateOffer = vm::reevaluateOffer,
                 modifier = modifier,
-                onPreset = vm::applyQuickPresetAndAdvance,
                 onAdjustAcceptedFare = vm::adjustAcceptedFareDelta,
                 onSetAcceptedFare = vm::setAcceptedFareOverride,
-                onToggleLongPickup = vm::toggleLongPickupOver8Min,
                 onSelectRadarZone = vm::selectRadarZone,
-                onSelectProfitTier = vm::setProfitTier,
-                onQuickRejectNoResponsibility = vm::rejectOfferNoResponsibilityImmediate,
               )
             },
           )
         } else {
           NiviAppShell(
             state = state,
+            snackbarHostState = snackbarHostState,
+            onToggleMasterOnline = {
+              val wasConnected = state.shift.status == ShiftStatus.CONECTADO
+              vm.toggleMasterOnlineSwitch()
+              if (!wasConnected) {
+                NiviCopilotService.startForegroundEngine(this@MainActivity)
+              }
+            },
             onSelectTab = vm::selectTab,
             onToggleTheme = vm::toggleDarkMode,
             onToggleVoice = vm::toggleVoiceEnabled,
@@ -451,6 +469,18 @@ class MainActivity : ComponentActivity() {
                 vm.setBubblePinned(posted)
               }
               tryEnterFloatingPip()
+            },
+            onCtxConfigBonus = { showQuickBonusDialog = true },
+            onCtxExtraIncome = { showQuickExpenseDialog = true },
+            onCtxEvalOffer = { vm.selectTab(NiviTab.OFERTAS) },
+            onCtxColdCell = vm::triggerColdCellAction,
+            onCtxRectaFinal = vm::triggerRectaFinalAction,
+            onCtxTripCancelled = { vm.cancelActiveTripAndResetStreak(noResponsibility = false) },
+            onCtxReturnNucleus = vm::togglePeripheryReturnLock,
+            onReservedMicClick = {
+              ioScope.launch {
+                snackbarHostState.showSnackbar("Micrófono reservado para futura entrada por voz (100% táctil activo).")
+              }
             },
             content = { modifier ->
               when (state.currentTab) {
@@ -489,24 +519,19 @@ class MainActivity : ComponentActivity() {
                   state = state,
                   onSelectModality = vm::setOfferModality,
                   onSelectPayment = vm::setOfferPaymentMethod,
-                  onToggleNoResponsibility = vm::toggleNoResponsibility,
+                  onSelectDestinationTarget = vm::setOfferDestinationTarget,
                   onSelectField = vm::selectOfferField,
                   onDigit = vm::onKeypadDigit,
                   onBackspace = vm::onKeypadBackspace,
-                  onAdvance = vm::onKeypadAdvance,
+                  onEvaluateAction = vm::onKeypadAdvance,
+                  onStartTripFromEval = vm::startTripFromQuickEvaluation,
                   onClearDraft = vm::clearOfferDraft,
-                  onAcceptOffer = vm::acceptEvaluatedOffer,
                   onRejectOffer = vm::rejectEvaluatedOffer,
                   onEditOffer = vm::editOfferData,
-                  onReevaluateOffer = vm::reevaluateOffer,
                   modifier = modifier,
-                  onPreset = vm::applyQuickPresetAndAdvance,
                   onAdjustAcceptedFare = vm::adjustAcceptedFareDelta,
                   onSetAcceptedFare = vm::setAcceptedFareOverride,
-                  onToggleLongPickup = vm::toggleLongPickupOver8Min,
                   onSelectRadarZone = vm::selectRadarZone,
-                  onSelectProfitTier = vm::setProfitTier,
-                  onQuickRejectNoResponsibility = vm::rejectOfferNoResponsibilityImmediate,
                 )
                 NiviTab.VIAJES -> ViajesScreen(
                   state = state,
@@ -554,6 +579,27 @@ class MainActivity : ComponentActivity() {
                   onDeleteCommitment = vm::deleteCommitment,
                 )
               }
+            },
+          )
+        }
+
+        if (showQuickBonusDialog) {
+          PhasedBonusConfigDialog(
+            current = state.shift.bonusConfig,
+            onDismiss = { showQuickBonusDialog = false },
+            onSave = { updated ->
+              vm.updatePhasedBonusConfig(updated)
+              showQuickBonusDialog = false
+            },
+          )
+        }
+
+        if (showQuickExpenseDialog) {
+          QuickExpenseOrIncomeDialog(
+            onDismiss = { showQuickExpenseDialog = false },
+            onSave = { title, amount, type ->
+              vm.addExtraIncome(title, amount, type)
+              showQuickExpenseDialog = false
             },
           )
         }
@@ -1084,151 +1130,289 @@ private fun MiniHudShell(
 @Composable
 private fun NiviAppShell(
   state: NiviMainUiState,
+  snackbarHostState: SnackbarHostState,
+  onToggleMasterOnline: () -> Unit,
   onSelectTab: (NiviTab) -> Unit,
   onToggleTheme: () -> Unit,
   onToggleVoice: () -> Unit,
   onOpenGuide: () -> Unit,
   onToggleMiniHud: () -> Unit,
+  onCtxConfigBonus: () -> Unit,
+  onCtxExtraIncome: () -> Unit,
+  onCtxEvalOffer: () -> Unit,
+  onCtxColdCell: () -> Unit,
+  onCtxRectaFinal: () -> Unit,
+  onCtxTripCancelled: () -> Unit,
+  onCtxReturnNucleus: () -> Unit,
+  onReservedMicClick: () -> Unit,
   content: @Composable (Modifier) -> Unit,
 ) {
   val niviColors = LocalNiviColors.current
+  val isOnline = state.shift.status == ShiftStatus.CONECTADO
+  val isPeripheryZone = !state.geoMatch.isKnownStudiedZone ||
+    state.geoMatch.cell.zoneType != ZoneType.NUCLEO ||
+    state.shift.isPeripheryReturnLockActive
 
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
     contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+    floatingActionButton = {
+      FloatingActionButton(
+        onClick = onReservedMicClick,
+        containerColor = niviColors.blueCardBg,
+        contentColor = niviColors.blueOnCard,
+        shape = CircleShape,
+        modifier = Modifier
+          .size(52.dp)
+          .testTag("reserved_mic_fab"),
+      ) {
+        Icon(
+          imageVector = Icons.Default.MicNone,
+          contentDescription = "Micrófono reservado para futura entrada por voz",
+        )
+      }
+    },
     topBar = {
       Surface(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
+          // Controles fijos: [ Tema ] · [ Switch Estado: DESCONECTADO / EN LÍNEA ] · [ Píldora ] · [ Guía ] · [ Voz ]
+          androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val showThemeWord = maxWidth >= 380.dp
+            val showMiniWord = maxWidth >= 340.dp
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.weight(1f),
+              ) {
+                // Botón de Tema Dual siempre en la esquina superior izquierda (nunca estorba la "X" de DiDi)
+                Surface(
+                  onClick = onToggleTheme,
+                  shape = RoundedCornerShape(12.dp),
+                  color = MaterialTheme.colorScheme.surfaceVariant,
+                  border = BorderStroke(1.5.dp, niviColors.cardBorder),
+                  modifier = Modifier
+                    .height(48.dp)
+                    .testTag("toggle_theme_button"),
+                ) {
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = if (showThemeWord) 8.dp else 12.dp),
+                  ) {
+                    Icon(
+                      imageVector = if (state.isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                      contentDescription = stringResource(R.string.toggle_theme_cd),
+                      tint = if (state.isDarkMode) niviColors.amberAccent else niviColors.cyanAccent,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    if (showThemeWord) {
+                      Text(
+                        text = if (state.isDarkMode) "OLED" else "Crema",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                      )
+                    }
+                  }
+                }
+
+                // Switch Maestro de Estado: DESCONECTADO / EN LÍNEA
+                Surface(
+                  onClick = onToggleMasterOnline,
+                  shape = RoundedCornerShape(12.dp),
+                  color = if (isOnline) niviColors.greenCardBg else niviColors.amberCardBg,
+                  border = BorderStroke(1.5.dp, if (isOnline) niviColors.greenAccent else niviColors.amberAccent),
+                  modifier = Modifier
+                    .height(48.dp)
+                    .testTag("master_online_switch"),
+                ) {
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                  ) {
+                    Box(
+                      modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (isOnline) niviColors.greenAccent else niviColors.amberAccent)
+                    )
+                    Text(
+                      text = if (isOnline) "EN LÍNEA" else "DESCONECTADO",
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = if (isOnline) niviColors.greenOnCard else niviColors.amberOnCard,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                }
+              }
+
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                Surface(
+                  onClick = onToggleMiniHud,
+                  shape = RoundedCornerShape(14.dp),
+                  color = niviColors.blueCardBg,
+                  border = BorderStroke(1.dp, niviColors.cyanAccent),
+                  modifier = Modifier
+                    .height(48.dp)
+                    .testTag("toggle_mini_hud_button"),
+                ) {
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = if (showMiniWord) 8.dp else 12.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Default.PictureInPictureAlt,
+                      contentDescription = stringResource(R.string.toggle_mini_hud_cd),
+                      tint = niviColors.blueOnCard,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    if (showMiniWord) {
+                      Text(
+                        text = "Píldora",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = niviColors.blueOnCard,
+                      )
+                    }
+                  }
+                }
+
+                IconButton(
+                  onClick = onOpenGuide,
+                  modifier = Modifier.testTag("open_guide_button"),
+                ) {
+                  Icon(
+                    imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                    contentDescription = stringResource(R.string.open_guide_cd),
+                    tint = niviColors.cyanAccent,
+                    modifier = Modifier.size(19.dp),
+                  )
+                }
+                IconButton(
+                  onClick = onToggleVoice,
+                  modifier = Modifier.testTag("toggle_voice_button"),
+                ) {
+                  Icon(
+                    imageVector = if (state.isVoiceEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                    contentDescription = stringResource(R.string.toggle_voice_cd),
+                    tint = if (state.isVoiceEnabled) niviColors.greenAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp),
+                  )
+                }
+              }
+            }
+          }
+
+          // Botonera Contextual Dinámica (Oculta botones que no corresponden al estado actual)
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(start = 8.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+              .padding(start = 8.dp, end = 8.dp, bottom = 5.dp)
+              .testTag("contextual_hud_bar"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-              modifier = Modifier.weight(1f),
-            ) {
-              // Botón de Tema Dual siempre en la esquina superior izquierda (nunca estorba la "X" de DiDi)
-              Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.5.dp, niviColors.cardBorder),
-                modifier = Modifier
-                  .minimumInteractiveComponentSize()
-                  .clip(RoundedCornerShape(12.dp))
-                  .clickable(onClick = onToggleTheme)
-                  .testTag("toggle_theme_button"),
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                ) {
-                  Icon(
-                    imageVector = if (state.isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
-                    contentDescription = stringResource(R.string.toggle_theme_cd),
-                    tint = if (state.isDarkMode) niviColors.amberAccent else niviColors.cyanAccent,
-                    modifier = Modifier.size(16.dp),
-                  )
-                  Text(
-                    text = if (state.isDarkMode) "🌙 OLED" else "☀️ Crema",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                  )
-                }
-              }
-
-              val dotColor = when (state.shift.status) {
-                ShiftStatus.CONECTADO -> niviColors.greenAccent
-                ShiftStatus.PAUSADO -> niviColors.amberAccent
-                ShiftStatus.FINALIZADO -> niviColors.redAccent
-                ShiftStatus.SIN_INICIAR -> MaterialTheme.colorScheme.onSurfaceVariant
-              }
-              Box(
-                modifier = Modifier
-                  .size(10.dp)
-                  .clip(CircleShape)
-                  .background(dotColor)
-              )
-              Column {
-                Text(
-                  text = "NIVI HUD ${NiviConstants.APP_VERSION_LABEL}",
-                  style = MaterialTheme.typography.titleSmall,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
+            when {
+              state.activeTrip != null -> {
+                // EN VIAJE: Ocultar ofertas y gastos; mostrar Recta Final (-4 min) y Viaje Cancelado
+                ContextualHudActionButton(
+                  label = "🏁 Recta Final (-4 min)",
+                  borderColor = niviColors.greenAccent,
+                  bgColor = niviColors.greenCardBg,
+                  inkColor = niviColors.greenOnCard,
+                  onClick = onCtxRectaFinal,
+                  modifier = Modifier
+                    .weight(1f)
+                    .testTag("ctx_recta_final_button"),
                 )
-                val connectedText = NiviFormatters.formatDurationHms(state.shift.effectiveConnectedMs(state.nowMs))
-                Text(
-                  text = "${state.shift.status.label} · $connectedText · ${state.offerDraft.context.label}",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
+                ContextualHudActionButton(
+                  label = "❌ Viaje Cancelado",
+                  borderColor = niviColors.redAccent,
+                  bgColor = niviColors.redCardBg,
+                  inkColor = niviColors.redOnCard,
+                  onClick = onCtxTripCancelled,
+                  modifier = Modifier
+                    .weight(1f)
+                    .testTag("ctx_trip_cancelled_button"),
                 )
               }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-              Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = niviColors.blueCardBg,
-                border = BorderStroke(1.dp, niviColors.cyanAccent),
-                modifier = Modifier
-                  .minimumInteractiveComponentSize()
-                  .clip(RoundedCornerShape(14.dp))
-                  .clickable(onClick = onToggleMiniHud)
-                  .testTag("toggle_mini_hud_button"),
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.Default.PictureInPictureAlt,
-                    contentDescription = stringResource(R.string.toggle_mini_hud_cd),
-                    tint = niviColors.blueOnCard,
-                    modifier = Modifier.size(16.dp),
-                  )
-                  Text(
-                    text = "🫧 Píldora",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = niviColors.blueOnCard,
-                  )
-                }
-              }
-
-              IconButton(
-                onClick = onOpenGuide,
-                modifier = Modifier.testTag("open_guide_button"),
-              ) {
-                Icon(
-                  imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                  contentDescription = stringResource(R.string.open_guide_cd),
-                  tint = niviColors.cyanAccent,
-                  modifier = Modifier.size(20.dp),
+              !isOnline -> {
+                // DESCONECTADO: + Configurar Bono y + Gasto / Ingreso Extra
+                ContextualHudActionButton(
+                  label = "🏆 + Configurar Bono",
+                  borderColor = niviColors.cyanAccent,
+                  bgColor = niviColors.blueCardBg,
+                  inkColor = niviColors.blueOnCard,
+                  onClick = onCtxConfigBonus,
+                  modifier = Modifier
+                    .weight(1f)
+                    .testTag("ctx_config_bonus_button"),
+                )
+                ContextualHudActionButton(
+                  label = "💵 + Gasto / Extra",
+                  borderColor = niviColors.amberAccent,
+                  bgColor = niviColors.amberCardBg,
+                  inkColor = niviColors.amberOnCard,
+                  onClick = onCtxExtraIncome,
+                  modifier = Modifier
+                    .weight(1f)
+                    .testTag("ctx_extra_income_button"),
                 )
               }
-              IconButton(
-                onClick = onToggleVoice,
-                modifier = Modifier.testTag("toggle_voice_button"),
-              ) {
-                Icon(
-                  imageVector = if (state.isVoiceEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                  contentDescription = stringResource(R.string.toggle_voice_cd),
-                  tint = if (state.isVoiceEnabled) niviColors.greenAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.size(20.dp),
+              isPeripheryZone -> {
+                // PERIFERIA / FUERA DE ZONA: Activar Retorno al Núcleo
+                val lockActive = state.shift.isPeripheryReturnLockActive
+                ContextualHudActionButton(
+                  label = if (lockActive) "🧭 Retorno al Núcleo ACTIVO ✓" else "🧭 Activar Retorno al Núcleo",
+                  borderColor = if (lockActive) niviColors.greenAccent else niviColors.redAccent,
+                  bgColor = if (lockActive) niviColors.greenCardBg else niviColors.redCardBg,
+                  inkColor = if (lockActive) niviColors.greenOnCard else niviColors.redOnCard,
+                  onClick = onCtxReturnNucleus,
+                  modifier = Modifier
+                    .weight(1f)
+                    .testTag("ctx_return_nucleus_button"),
+                )
+              }
+              else -> {
+                // EN LÍNEA (Esperando Oferta): Evaluar Oferta y Celda Fría (>6 min)
+                ContextualHudActionButton(
+                  label = "⚡ Evaluar Oferta",
+                  borderColor = niviColors.greenAccent,
+                  bgColor = niviColors.greenCardBg,
+                  inkColor = niviColors.greenOnCard,
+                  onClick = onCtxEvalOffer,
+                  modifier = Modifier
+                    .weight(1f)
+                    .testTag("ctx_eval_offer_button"),
+                )
+                ContextualHudActionButton(
+                  label = "🧊 Celda Fría (>6 min)",
+                  borderColor = niviColors.cyanAccent,
+                  bgColor = niviColors.blueCardBg,
+                  inkColor = niviColors.blueOnCard,
+                  onClick = onCtxColdCell,
+                  modifier = Modifier
+                    .weight(1f)
+                    .testTag("ctx_cold_cell_button"),
                 )
               }
             }
           }
+
           HorizontalDivider(color = niviColors.cardBorder, thickness = 1.5.dp)
         }
       }
@@ -1306,4 +1490,127 @@ private fun NiviAppShell(
       )
     }
   }
+}
+
+@Composable
+private fun ContextualHudActionButton(
+  label: String,
+  borderColor: Color,
+  bgColor: Color,
+  inkColor: Color,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    shape = RoundedCornerShape(12.dp),
+    color = bgColor,
+    border = BorderStroke(1.5.dp, borderColor),
+    modifier = modifier
+      .minimumInteractiveComponentSize()
+      .height(48.dp)
+      .clip(RoundedCornerShape(12.dp))
+      .clickable(onClick = onClick),
+  ) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = inkColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+private fun QuickExpenseOrIncomeDialog(
+  onDismiss: () -> Unit,
+  onSave: (String, Double, ExtraIncomeType) -> Unit,
+) {
+  val niviColors = LocalNiviColors.current
+  var selectedType by remember { mutableStateOf(ExtraIncomeType.GASTO_GASOLINA) }
+  var titleText by remember { mutableStateOf("") }
+  var amountText by remember { mutableStateOf("") }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("💵 Gasto / Ingreso Extra") },
+    text = {
+      Column(
+        modifier = Modifier.testTag("quick_expense_dialog"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          text = "Se guarda en Gestión sin alterar estadísticas de viajes.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          listOf(
+            ExtraIncomeType.GASTO_GASOLINA to "⛽ Gasolina",
+            ExtraIncomeType.EXTERNO to "💵 Extra",
+            ExtraIncomeType.RECOMPENSA to "🏆 Bono",
+          ).forEach { (type, chipLabel) ->
+            val selected = selectedType == type
+            Surface(
+              shape = RoundedCornerShape(10.dp),
+              color = if (selected) niviColors.blueCardBg else MaterialTheme.colorScheme.surfaceVariant,
+              border = BorderStroke(1.5.dp, if (selected) niviColors.cyanAccent else niviColors.cardBorder),
+              modifier = Modifier
+                .weight(1f)
+                .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { selectedType = type },
+            ) {
+              Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                Text(
+                  text = chipLabel,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = if (selected) niviColors.blueOnCard else MaterialTheme.colorScheme.onSurface,
+                  maxLines = 1,
+                )
+              }
+            }
+          }
+        }
+        OutlinedTextField(
+          value = amountText,
+          onValueChange = { raw -> amountText = raw.filter { it.isDigit() || it == '.' } },
+          label = { Text("Monto ($ MXN)") },
+          singleLine = true,
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("quick_expense_amount_input"),
+        )
+        OutlinedTextField(
+          value = titleText,
+          onValueChange = { titleText = it },
+          label = { Text("Concepto (opcional)") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = {
+          val amount = amountText.toDoubleOrNull() ?: 0.0
+          if (amount > 0.0) {
+            onSave(titleText, amount, selectedType)
+          }
+        },
+        modifier = Modifier.testTag("quick_expense_save_button"),
+      ) {
+        Text("Guardar")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Cancelar") }
+    },
+  )
 }
